@@ -1,8 +1,8 @@
 // name: Angry Birds Friends
 // url: https://play.google.com/store/apps/details?id=com.rovio.angrybirdsfriends
 // author: SMFDrummer
-// description: All-in-one trainer with an in-game floating panel (English, bottom-right corner). Features: unlimited items and boosters (9999, bird coins excluded), all slingshots unlocked, every purchase always affordable, 99 power-up uses per level, rewarded ads skipped and the reward granted instantly, score multiplier x1/x2/x5/x10 applied in real time, and an always-3-stars toggle.
-// modified-at: 2/12/2026 16:08
+// description: All-in-one trainer with a floating panel (English, bottom-right). Unlimited free powerups for repeatable types (SuperSeed/BirdQuake/Wingman/TNT): usage is never recorded nor reported, so the inventory mismatch popup never fires and the counts do not drop. SlingScope and KingSling keep vanilla one-per-level behaviour and grey out after the free use. Inventory amounts are never overridden. Rewarded videos and interstitials are skipped, with callbacks dispatched on the Unity main thread via Beacon.InternalMonoBehaviour.AdvanceTime (the old setTimeout path deadlocked the game after an ad). Also: all slingshots unlocked, every purchase affordable, score multiplier x1/x2/x5/x10, always-3-stars.
+// modified-at: 3/12/2026 9:05
 // version: 1
 (function () {
   var TAG = "[AngryBirdsFriends]";
@@ -64,38 +64,185 @@
         }
 
         if (inv) {
-          inv.methods.filter(function (m) { return m.name === "GetItemAmount" && m.parameterCount === 1; }).forEach(function (m) {
-            m.implementation = function (a) {
-              var o = 0; try { o = m.invokeRaw(this, a); } catch (e) { }
-              var id = ""; try { id = a.content; } catch (e) { }
-              if (/VirtualCurrency/i.test(id)) return o;
-              return 9999;
-            };
-          });
+          // GetItemAmount is deliberately NOT hooked: the game rebuilds its
+          // inventory snapshot from it when saving/syncing, so overriding it
+          // writes bogus amounts back to the server (this emptied the account
+          // once). Amounts always come from the game itself.
           try { var sl = inv.method("GetSlingBySlingshotModel", 1); sl.implementation = function (a) { return true; }; } catch (e) { }
           try { var ca = inv.method("CanAfford", 1); ca.implementation = function (a) { return true; }; } catch (e) { }
-          L("inventory hooked");
+          L("inventory hooked (amounts untouched)");
         }
 
         if (pm) {
-          try { var h = pm.method("HasUsedMaxAmountOfPowerupDuringLevel", 1); h.implementation = function (a) { return false; }; } catch (e) { }
-          try { var u = pm.method("get_UsedPowerupCount", 0); u.implementation = function () { return 0; }; } catch (e) { }
+          try {
+            var h = pm.method("HasUsedMaxAmountOfPowerupDuringLevel", 1);
+            h.implementation = function (a) {
+              var nm = ""; try { nm = "" + a; } catch (e) { }
+              if (/Sling/i.test(nm)) return h.invokeRaw(this, a);
+              return false;
+            };
+          } catch (e) { }
         }
-        if (pa) { try { var al = pa.method("IsPowerupUseAllowedAtTheMoment", 1); al.implementation = function (a) { return true; }; } catch (e) { } }
-        if (pb) { try { var cn = pb.method("SetUpUseLeftCounter", 1); cn.implementation = function (a) { return cn.invokeRaw(this, 99); }; } catch (e) { } }
+        if (pa) {
+          try {
+            var al = pa.method("IsPowerupUseAllowedAtTheMoment", 1);
+            al.implementation = function (a) {
+              var nm = ""; try { nm = "" + a; } catch (e) { }
+              if (/Sling/i.test(nm)) return al.invokeRaw(this, a);
+              return true;
+            };
+          } catch (e) { }
+        }
+
+        // ---- powerups stay local: never record usage, never report it ----
+        // The inventory-mismatch popup ("Error 2985537113") comes from the server
+        // rejecting a PowerupRequest: the client reports "used TNT x1" while the
+        // cloud inventory has none left. MarkPowerupAsUsed feeds both the local
+        // counter and the reported usage list, so making it a no-op keeps the
+        // powerup purely local (effect still happens in DoUsePowerup) and the
+        // server never receives a usage it cannot match.
+        if (pm) {
+          try {
+            pm.methods.filter(function (m) { return m.name === "MarkPowerupAsUsed" && m.parameterCount === 1; })
+              .forEach(function (m) {
+                m.implementation = function (id) {
+                  var nm = ""; try { nm = "" + id; } catch (e) { }
+                  if (/Sling/i.test(nm)) return m.invokeRaw(this, id);   // vanilla: let the game grey it out
+                  L("MarkPowerupAsUsed skipped " + nm);
+                };
+              });
+            L("powerup usage kept local");
+          } catch (e) { L("mark hook err " + e); }
+          try {
+            pm.methods.filter(function (m) { return m.name === "CanUsePowerup" && m.parameterCount === 1; })
+              .forEach(function (m) {
+                m.implementation = function (id) {
+                  var nm = ""; try { nm = "" + id; } catch (e) { }
+                  if (/Sling/i.test(nm)) return m.invokeRaw(this, id);
+                  return true;
+                };
+              });
+            L("CanUsePowerup always true");
+          } catch (e) { L("canuse hook err " + e); }
+          try {
+            pm.methods.filter(function (m) { return m.name === "IsFreePowerup" && m.parameterCount === 1; })
+              .forEach(function (m) { m.implementation = function () { return true; }; });
+            pm.methods.filter(function (m) { return m.name === "CanUsePowerupForFree" && m.parameterCount === 1; })
+              .forEach(function (m) { m.implementation = function () { return true; }; });
+            L("free powerup hooks on");
+          } catch (e) { L("free hook err " + e); }
+        }
+        if (pa) {
+          try {
+            var he = pa.method("HandleErrorAsync", 3);
+            he.implementation = function (req, err, ct) {
+              var n = ""; try { n = err.class.name; } catch (e) { }
+              L("powerup request error " + n);
+              return he.invokeRaw(this, req, err, ct);
+            };
+            L("error logger on");
+          } catch (e) { L("err hook err " + e); }
+        }
         L("powerup hooked");
+
+        // ---- ad handling -------------------------------------------------
+        // A callback handed to the game must run on the Unity main thread and
+        // after the calling frame has unwound, otherwise the ad state machine
+        // deadlocks and the game freezes once an ad would have closed.
+        // Beacon.InternalMonoBehaviour.AdvanceTime drives the ad event queue
+        // once per frame, so it is used as the main-thread dispatcher.
+        var queue = [];
+        function flush() {
+          if (!queue.length) return;
+          var item = queue.shift();
+          L("ad " + item.tag + " firing on main thread");
+          try { item.call(); L("ad " + item.tag + " fired"); } catch (e) { L("cb err " + e); }
+          try { if (item.free) item.free(); } catch (e) { }
+        }
+        var dispatcher = "";
+        try {
+          var cands = [];
+          var imgs = [];
+          try { imgs.push(img); } catch (e) { }
+          try {
+            Il2Cpp.domain.assemblies.forEach(function (a) {
+              try { var i2 = a.image; if (i2 && imgs.indexOf(i2) < 0) imgs.push(i2); } catch (e) { }
+            });
+          } catch (e) { }
+          L("scan images=" + imgs.length);
+          var scan = function (c) {
+            var ns = "" + (c.namespace || "");
+            var cn = "" + (c.name || "");
+            try {
+              c.methods.forEach(function (m) {
+                if (m.name === "AdvanceTime" && m.parameterCount === 1) cands.push({ c: c, m: m, ns: ns, cn: cn });
+              });
+            } catch (e) { }
+          };
+          imgs.forEach(function (i3) { try { i3.classes.forEach(scan); } catch (e) { } });
+          var pick = null;
+          for (var ci = 0; ci < cands.length; ci++) {
+            L("dispatcher candidate " + cands[ci].ns + "." + cands[ci].cn + ".AdvanceTime");
+          }
+          for (var cj = 0; cj < cands.length && !pick; cj++) {
+            if (cands[cj].cn.indexOf("InternalMonoBehaviour") >= 0) pick = cands[cj];
+          }
+          for (var ck = 0; ck < cands.length && !pick; ck++) {
+            if (cands[ck].ns.indexOf("Beacon") >= 0) pick = cands[ck];
+          }
+          if (!pick && cands.length) pick = cands[0];
+          if (pick) {
+            var at = pick.m;
+            var owner = pick.ns + "." + pick.cn;
+            at.implementation = function (t) {
+              var r = null;
+              try { r = at.invokeRaw(this, t); } catch (e) { }
+              try { flush(); } catch (e) { }
+              return r;
+            };
+            dispatcher = owner;
+          }
+        } catch (e) { L("dispatcher err " + e); }
+        L("dispatcher=" + (dispatcher || "none"));
+
+        function enqueue(action, tag, delayFrames) {
+          if (!action || action.isNull()) return;
+          var inv = null;
+          try { inv = action.class.method("Invoke", 0); } catch (e) { L("inv err " + e); return; }
+          // Keep the delegate alive until it has been invoked: ref() hands out a
+          // GCHandle that pins the object, and the handle is freed after the call.
+          var handle = null;
+          try { handle = action.ref(true); } catch (e) { L("ref err " + e); }
+          var item = { tag: tag, call: function () { try { inv.invokeRaw(action); } catch (e) { L("invoke err " + e); } } };
+          if (handle) item.free = function () { try { handle.free(); } catch (e) { } };
+          L("ad " + tag + " queued");
+          if (dispatcher) {
+            queue.push(item);
+          } else {
+            L("no dispatcher, invoking inline");
+            try { item.call(); if (item.free) item.free(); } catch (e) { }
+          }
+        }
 
         if (adm) {
           try {
             var sv = adm.method("ShowVideoForReward", 3);
             sv.implementation = function (p, ok, fail) {
-              try {
-                var iv = ok.class.method("Invoke", 0);
-                setTimeout(function () { try { iv.invokeRaw(ok); } catch (e) { } }, 80);
-              } catch (e) { }
+              var pl = ""; try { pl = "" + p; } catch (e) { }
+              L("ShowVideoForReward " + pl);
+              enqueue(ok, "reward");
             };
-            L("ads hooked");
-          } catch (e) { }
+            L("rewarded hooked");
+          } catch (e) { L("rewarded hook err " + e); }
+          try {
+            var si = adm.method("ShowInterstitialIfReady", 2);
+            si.implementation = function (p, onClose) {
+              var pl = ""; try { pl = "" + p; } catch (e) { }
+              L("ShowInterstitialIfReady " + pl);
+              enqueue(onClose, "interstitial-close");
+            };
+            L("interstitial hooked");
+          } catch (e) { L("interstitial hook err " + e); }
         }
         L("hooks ready");
       } catch (e) { L("hook fatal " + e); }
