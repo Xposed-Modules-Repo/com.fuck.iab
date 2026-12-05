@@ -5,10 +5,7 @@
 // modified-at: 5/12/2026 21:43
 // version: 1
 (function () {
-  var P = "/sdcard/Android/data/com.sybogames.subway.surfers.game/files/fkiab.log";
-  var log = [];
-  function w() { try { File.writeAllText(P, log.join("\n")); } catch (e) { } }
-  function L(s) { log.push(s); if (log.length > 300) log.shift(); w(); }
+  function L(s) { console.log(s); }
 
   function findImage(cls) {
     var asms = Il2Cpp.domain.assemblies;
