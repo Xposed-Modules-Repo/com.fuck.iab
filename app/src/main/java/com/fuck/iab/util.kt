@@ -7,6 +7,7 @@ import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.lang.reflect.Method
+import java.lang.reflect.Proxy
 import java.security.SecureRandom
 import kotlin.random.Random
 
@@ -282,3 +283,40 @@ fun removeFromPrefs(app: Context, purchaseToken: String?) {
 //fun android.view.View.hide() {
 //    visibility = android.view.View.GONE
 //}
+
+fun randomString(length: Int): String {
+    return (1..length).map { ('a'..'z').random() }.joinToString("")
+}
+
+fun createOnSuccessListener(
+    classLoader: ClassLoader,
+    listenerClass: Class<*>,
+    callback: (Any?) -> Unit
+): Any {
+
+    val listener = Proxy.newProxyInstance(
+        classLoader, arrayOf(listenerClass)
+    ) { proxy, method, args ->
+
+        when (method.name) {
+
+            "onSuccess" -> {
+                val result = args?.getOrNull(0)
+
+                callback(result)
+
+                null
+            }
+
+            "toString" -> "MyOnSuccessListener"
+
+            "hashCode" -> System.identityHashCode(proxy)
+
+            "equals" -> proxy === args?.getOrNull(0)
+
+            else -> null
+        }
+    }
+
+    return listener
+}

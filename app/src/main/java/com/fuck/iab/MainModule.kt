@@ -17,6 +17,9 @@ import android.widget.Toast
 import com.fuck.iab.NativeBridge.startScript
 import com.fuck.iab.ScriptType.BUNDLED
 import com.fuck.iab.ScriptType.USER
+import com.fuck.iab.hooks.hookOnServiceConnected
+import com.fuck.iab.hooks.hookPurchaseVerificationMethods
+import com.fuck.iab.hooks.hookRuStoreNewSdk
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface
 import io.github.libxposed.api.XposedModuleInterface.ModuleLoadedParam
@@ -82,7 +85,7 @@ class MainModule : XposedModule() {
     var scriptAuthor: String? = null
 
     companion object {
-        const val TAG = "FKIAB"
+//        const val TAG = "FKIAB"
 
 //        init {
 //            System.loadLibrary(dexkit())
@@ -90,7 +93,7 @@ class MainModule : XposedModule() {
     }
 
     private fun log(text: String) {
-        log(Log.INFO, TAG, text)
+//        log(Log.INFO, TAG, text)
     }
 
     override fun onModuleLoaded(param: ModuleLoadedParam) {
@@ -167,8 +170,9 @@ class MainModule : XposedModule() {
                         val bridge = DexKitBridge.create(applicationInfo.sourceDir)
                         NativeBridge.dexKitBridge = bridge
 
-                        hookOnServiceConnected(classLoader, bridge)
-                        hookPurchaseVerificationMethods(classLoader, bridge)
+                        hookOnServiceConnected(app, iabProviders, ::hook, ::log, classLoader, bridge)
+                        hookPurchaseVerificationMethods(app, ::hook, ::log, classLoader, bridge)
+                        hookRuStoreNewSdk(app, ::hook, ::log, classLoader, bridge)
                     }
 
                     var script: String? = null
@@ -260,251 +264,6 @@ class MainModule : XposedModule() {
         } catch (e: Exception) {
 //            log(e.message!!)
 //            e.printStackTrace()
-        }
-    }
-
-    private fun hookOnServiceConnected(classLoader: ClassLoader, bridge: DexKitBridge) {
-        try {
-            val classes = bridge.findClass {
-                matcher {
-                    addInterface(android_content_ServiceConnection())
-                }
-            }
-
-//            log("found ${classes.size} android.content.ServiceConnection subclasses")
-
-            classes.forEach { clazz ->
-//                log("----> ${clazz.name}")
-
-                clazz.methods.forEach {
-                    if (it.name != onServiceConnected()) return@forEach
-
-                    val onServiceConnectedMethod = it.getMethodInstance(classLoader)
-//                    log("hooking ${it.name}")
-                    hook(onServiceConnectedMethod).intercept { chain ->
-
-                        val componentName = chain.args[0] as ComponentName
-                        val realBinder = chain.args[1] as IBinder
-
-//                        log("component name = $componentName")
-//                        log("binder = ${realBinder.javaClass}")
-
-                        if (iabProviders[componentName.packageName] == componentName.className) {
-                            val isGoogle = componentName.packageName == com_android_vending()
-                            return@intercept chain.proceed(arrayOf(chain.args[0], FakeBinder(app, isGoogle, realBinder, ::log)))
-                        }
-
-                        return@intercept chain.proceed()
-                    }
-                }
-            }
-        } catch (e: Exception) {
-//            e.printStackTrace()
-//            log(Log.ERROR, TAG, e.message!!)
-        }
-    }
-
-    private fun hookPurchaseVerificationMethods(classLoader: ClassLoader, bridge: DexKitBridge) {
-        var methods = bridge.findMethod {
-            matcher {
-                returnType = boolean()
-                // paramTypes(String::class.java, String::class.java, String::class.java)
-                usingStrings(
-                    Purchase_verification_failed(),
-                    Base64_decoding_failed()
-                )
-            }
-        }
-        for (m in methods) {
-            try {
-                val method = m.getMethodInstance(classLoader)
-//            log("hooking ${getMethodAsString(method)}")
-                hook(method).intercept {
-                    true
-                }
-            } catch (e: Exception) {
-
-            }
-        }
-
-        methods = bridge.findMethod {
-            matcher {
-                returnType = boolean()
-                paramTypes(PublicKey::class.java, String::class.java, String::class.java)
-                invokeMethods {
-                    add {
-                        name = getInstance()
-                        paramTypes(String::class.java)
-                    }
-                }
-            }
-        }
-        for (m in methods) {
-            try {
-                val method = m.getMethodInstance(classLoader)
-//                log("** hooking ${getMethodAsString(method)}")
-                hook(method).intercept {
-                    true
-                }
-            } catch (e: Exception) {
-
-            }
-        }
-
-        methods = bridge.findMethod {
-            matcher {
-                returnType = java_lang_Boolean()
-                paramTypes(PublicKey::class.java, String::class.java, String::class.java)
-                invokeMethods {
-                    add {
-                        name = getInstance()
-                        paramTypes(String::class.java)
-                    }
-                }
-            }
-        }
-        for (m in methods) {
-            val method = m.getMethodInstance(classLoader)
-//            log("** hooking ${getMethodAsString(method)}")
-            hook(method).intercept {
-                java.lang.Boolean.TRUE
-            }
-        }
-
-        try {
-            hook(
-                Class.forName(ir_cafebazaar_poolakey_security_PurchaseVerifier()).getDeclaredMethod(
-                    verify(),
-                    PublicKey::class.java,
-                    String::class.java,
-                    String::class.java
-                )
-            ).intercept { chain ->
-                true
-            }
-        } catch (e: Exception) {
-
-        }
-
-        try {
-            val m = bridge.findMethod {
-                matcher {
-                    name = getError()
-                    returnType = java_lang_Exception()
-                    paramCount = 0
-                    declaredClass = com_ea_nimble_mtx_googleplay_GooglePlayTransaction()
-                }
-            }.singleOrNull()
-            if (m != null) {
-                val method = m.getMethodInstance(classLoader)
-//            log("** hooking ${getMethodAsString(method)}")
-                hook(method).intercept { chain ->
-                    null
-                }
-            }
-        } catch (e: Exception) {
-
-        }
-
-        try {
-            val m = bridge.findMethod {
-                matcher {
-                    name = getConfigValueAsString()
-                    returnType = java_lang_String()
-                    paramTypes(java_lang_String())
-                    declaredClass = com_ea_nimble_NimbleApplicationConfiguration()
-                }
-            }.singleOrNull()
-            if (m != null) {
-                val method = m.getMethodInstance(classLoader)
-//            log("** hooking ${getMethodAsString(method)}")
-                hook(method).intercept { chain ->
-                    if (chain.args[0] == com_ea_nimble_mtx_enableVerification()) {
-                        return@intercept _false()
-                    } else if (chain.args[0] == com_ea_nimble_mtx_reportingEnabled()) {
-                        return@intercept _false()
-                    } else {
-                        chain.proceed()
-                    }
-                }
-            }
-        } catch (e: Exception) {
-
-        }
-
-        try {
-            val m = bridge.findMethod {
-                matcher {
-                    name = UnitySendMessage()
-                    returnType = void()
-                    paramTypes(java_lang_String(), java_lang_String(), java_lang_String())
-                    declaredClass = com_unity3d_player_UnityPlayer()
-                }
-            }.singleOrNull()
-            if (m != null) {
-                val method = m.getMethodInstance(classLoader)
-//                log("** hooking ${getMethodAsString(method)}")
-                hook(method).intercept { chain ->
-                    val arg1 = chain.args[0] as String
-                    val arg2 = chain.args[1] as String
-                    val arg3 = chain.args[2] as String
-
-                    if (arg1 == Appsflyer() && arg2 == didReceivePurchaseRevenueValidationInfo()) {
-                        val json = JSONObject(arg3)
-
-                        val success = json.getString(success())
-                        val token = json.getString(token())
-
-                        if (success == _false()) {
-                            val prefs = app.getSharedPreferences(fuck_iab(), MODE_PRIVATE)
-
-                            val value = prefs.getString(token, "")
-
-                            if (value == "") return@intercept chain.proceed()
-
-                            val json = try {
-                                JSONObject(value!!)
-                            } catch (_: Exception) {
-                                return@intercept chain.proceed()
-                            }
-
-                            val map = HashMap<String, Any>()
-                            val map2 = HashMap<String, Any>()
-                            map[token()] = token
-                            map[success()] = _true()
-
-                            map2[productId()] = json.getString(productId())
-                            map2[purchaseState()] = json.getInt(purchaseState())
-                            map2[kind()] = inapp()
-                            map2[purchaseTimeMillis()] = try {
-                                json.getLong(purchaseTime()).toString()
-                            } catch (e: Exception) {
-                                System.currentTimeMillis().toString()
-                            }
-                            map2[consumptionState()] = 0
-                            map2[developerPayload()] = try {
-                                json.getString(developerPayload())
-                            } catch (e: Exception) {
-                                developerPayload()
-                            }
-                            map2[orderId()] = json.getString(orderId())
-                            map2[purchaseType()] = 0
-                            map2[acknowledgementState()] = 1
-                            map2[purchaseToken()] = token
-                            map2[quantity()] = 1
-                            map2[obfuscatedExternalAccountId()] = obfuscatedExternalAccountId()
-                            map2[obfuscatedExternalProfileId()] = obfuscatedExternalProfileId()
-                            map2[regionCode()] = regionCode()
-                            map[productPurchase()] = map2
-
-                            return@intercept chain.proceed(arrayOf(arg1, arg2, JSONObject(map).toString()))
-                        }
-                    }
-                    chain.proceed()
-                }
-            }
-        } catch (e: Exception) {
-
         }
     }
 
