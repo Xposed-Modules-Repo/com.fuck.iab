@@ -1,5 +1,7 @@
 package fg
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -9,6 +11,7 @@ import android.text.style.RelativeSizeSpan
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.widget.Toast
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -22,10 +25,14 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import androidx.viewpager2.widget.ViewPager2
 import com.fuck.iab.Connected_to_
+import com.fuck.iab.Copied
 import com.fuck.iab.Not_connected_to_framework
 import com.fuck.iab.R
+import com.fuck.iab.fence
+import com.fuck.iab.fkiab
 import com.fuck.iab.httpsGithubComXposedModulesRepoComFuckIabReleases
 import com.fuck.iab.httpsTMeFkiab
+import com.fuck.iab.newline
 import com.fuck.iab.question
 import com.fuck.iab.space
 import com.fuck.iab.tgResolveDomainFkiab
@@ -34,7 +41,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView
 import io.github.libxposed.service.XposedService
 import kotlinx.coroutines.launch
 
-// main activity: home, scripts and logs behind a bottom navigation bar
+// main activity: scripts, logs and settings behind a bottom navigation bar
 class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
 
     private lateinit var viewPager: ViewPager2
@@ -45,6 +52,7 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ThemeGroups.apply(this)
         setContentView(R.layout.activity_main)
 
         val root = findViewById<View>(R.id.root)
@@ -111,6 +119,7 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
 
         menu.findItem(R.id.action_logs_retry)?.isVisible = onLogs
         menu.findItem(R.id.action_logs_clear)?.isVisible = onLogs
+        menu.findItem(R.id.action_logs_copy)?.isVisible = onLogs
 
         menu.findItem(R.id.action_github)?.isVisible = onHome
         menu.findItem(R.id.action_telegram)?.isVisible = onHome
@@ -127,6 +136,11 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
 
             R.id.action_logs_clear -> {
                 viewModel.clearLogView()
+                true
+            }
+
+            R.id.action_logs_copy -> {
+                copyLogs()
                 true
             }
 
@@ -147,6 +161,16 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
 
             else -> super.onOptionsItemSelected(item)
         }
+    }
+
+    /** The whole log between code fences, so Telegram renders it as one code block. */
+    private fun copyLogs() {
+        val logs = viewModel.getLogs()
+        val body = if (logs.endsWith(newline())) logs else logs + newline()
+
+        val clipboard = getSystemService(ClipboardManager::class.java) ?: return
+        clipboard.setPrimaryClip(ClipData.newPlainText(fkiab(), fence() + newline() + body + fence()))
+        Toast.makeText(this, Copied(), Toast.LENGTH_SHORT).show()
     }
 
     private fun openUrl(url: String) {
@@ -196,6 +220,7 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
     private fun pageOf(itemId: Int): Int {
         return when (itemId) {
             R.id.nav_logs -> PAGE_LOGS
+            R.id.nav_settings -> PAGE_SETTINGS
             else -> PAGE_SCRIPTS
         }
     }
@@ -203,6 +228,7 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
     private fun itemOf(position: Int): Int {
         return when (position) {
             PAGE_LOGS -> R.id.nav_logs
+            PAGE_SETTINGS -> R.id.nav_settings
             else -> R.id.nav_scripts
         }
     }
@@ -228,6 +254,7 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
         override fun createFragment(position: Int): Fragment {
             return when (position) {
                 PAGE_LOGS -> LogFragment()
+                PAGE_SETTINGS -> SettingsFragment()
                 else -> ScriptsFragment()
             }
         }
@@ -236,9 +263,10 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
     companion object {
         const val PAGE_SCRIPTS = 0
         const val PAGE_LOGS = 1
+        const val PAGE_SETTINGS = 2
 
         private const val VERSION_SCALE = 0.6f
 
-        private const val PAGE_COUNT = 2
+        private const val PAGE_COUNT = 3
     }
 }

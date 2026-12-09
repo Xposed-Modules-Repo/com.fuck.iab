@@ -261,6 +261,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** A Settings toggle, read from the remote preferences through the service. */
+    fun toggleEnabled(key: String): Boolean = ScriptStore.toggleEnabled(currentService, key)
+
+    fun setToggle(key: String, enabled: Boolean) {
+        val service = currentService ?: return
+
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                ScriptStore.setToggle(service, key, enabled)
+            }
+        }
+    }
+
     override fun onCleared() {
         logcatJob?.cancel()
         super.onCleared()

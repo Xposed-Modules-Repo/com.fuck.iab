@@ -161,12 +161,14 @@ class MainModule : XposedModule() {
                     val bridge = DexKitBridge.create(applicationInfo.sourceDir)
                     NativeBridge.dexKitBridge = bridge
 
-                    hookOnServiceConnected(classLoader, bridge)
-                    hookPurchaseVerificationMethods(classLoader, bridge)
+                    if (toggleEnabled(ScriptStore.billingHooksKey())) {
+                        hookOnServiceConnected(classLoader, bridge)
+                        hookPurchaseVerificationMethods(classLoader, bridge)
+                    }
 
                     val global = readBundledScript(global())
 
-                    val script = if (global != null) {
+                    val script = if (toggleEnabled(ScriptStore.gumKey()) && global != null) {
                         val bs = packageScript(packageName)
                         val (author, bundleScript) = if (bs == null || bs == "") {
                             null to ""
@@ -186,14 +188,7 @@ class MainModule : XposedModule() {
                         combined = combined.replace(UserScriptPackage(), userScriptForPackage ?: "")
                         combined.ifEmpty { null }
                     } else {
-                        val globalUserScript = readUserScript(user_script()) ?: ""
-                        val userScriptForPackage = readUserScript(packageName) ?: ""
-
-                        if (globalUserScript.isEmpty() && userScriptForPackage.isEmpty()) {
-                            null
-                        } else {
-                            try_() + globalUserScript + catchEConsoleLogETry() + userScriptForPackage + catchEConsoleLogE() + sendReady()
-                        }
+                        null
                     }
 
                     if (script != null) {
@@ -518,8 +513,20 @@ class MainModule : XposedModule() {
         }
     }
 
+    /** A Settings toggle from the remote preferences; `true` when it cannot be read. */
+    private fun toggleEnabled(key: String): Boolean {
+        if (frameworkProperties.and(PROP_CAP_REMOTE) == 0L) return true
+
+        return try {
+            getRemotePreferences(fuck_iab()).getBoolean(key, true)
+        } catch (e: Exception) {
+            true
+        }
+    }
+
     private fun readBundledScript(packageName: String): String? {
-        if (isScriptDisabled(packageName, BUNDLED)) return null
+        // global.js always runs: the settings page owns it, no toggle switches it off
+        if (packageName != global() && isScriptDisabled(packageName, BUNDLED)) return null
         return readBundledScriptFile(packageName)
     }
 

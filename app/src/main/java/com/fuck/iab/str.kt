@@ -2215,3 +2215,39 @@ fun readonly_file(): String {
     }
     return sb.toString()
 }
+
+fun Copied(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(59, 23, 8, 17, 29, 28)
+    for (num in arr) {
+        sb.append((num.xor(120)).toChar())
+    }
+    return sb.toString()
+}
+
+fun fence(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(4, 4, 4)
+    for (num in arr) {
+        sb.append((num.xor(100)).toChar())
+    }
+    return sb.toString()
+}
+
+fun billing_hooks_enabled(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(13, 6, 3, 3, 6, 1, 8, 48, 7, 0, 0, 4, 28, 48, 10, 1, 14, 13, 3, 10, 11)
+    for (num in arr) {
+        sb.append((num.xor(111)).toChar())
+    }
+    return sb.toString()
+}
+
+fun frida_gum_enabled(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(2, 22, 13, 0, 5, 59, 3, 17, 9, 59, 1, 10, 5, 6, 8, 1, 0)
+    for (num in arr) {
+        sb.append((num.xor(100)).toChar())
+    }
+    return sb.toString()
+}

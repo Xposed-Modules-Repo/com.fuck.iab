@@ -54,6 +54,7 @@ class ScriptEditorActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ThemeGroups.apply(this)
         setContentView(R.layout.activity_editor)
 
         val root = findViewById<View>(R.id.editorRoot)

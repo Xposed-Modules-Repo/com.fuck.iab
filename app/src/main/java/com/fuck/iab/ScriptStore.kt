@@ -205,6 +205,8 @@ object ScriptStore {
         }
 
         bundled.forEach { (packageName, meta) ->
+            // global.js is never listed: it always runs and the settings page owns it now
+            if (packageName == global()) return@forEach
             if (winningRemote.containsKey(packageName)) return@forEach
 
             ret.add(meta.info(packageName, BUNDLED, enabled = !off.contains(packageName)))
@@ -496,6 +498,25 @@ object ScriptStore {
         if (listed) names.add(packageName) else names.remove(packageName)
 
         prefs.edit(commit = true) { putStringSet(key, names) }
+    }
+
+    /** The two Settings toggles, kept in the same remote preferences as the script keys. */
+    fun billingHooksKey(): String = billing_hooks_enabled()
+
+    fun gumKey(): String = frida_gum_enabled()
+
+    fun toggleEnabled(service: XposedService?, key: String): Boolean {
+        if (service == null) return true
+
+        return try {
+            service.getRemotePreferences(fuck_iab()).getBoolean(key, true)
+        } catch (e: Exception) {
+            true
+        }
+    }
+
+    fun setToggle(service: XposedService, key: String, enabled: Boolean) {
+        service.getRemotePreferences(fuck_iab()).edit(commit = true) { putBoolean(key, enabled) }
     }
 
     fun installedApps(context: Context): List<String> {

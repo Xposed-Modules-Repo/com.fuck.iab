@@ -7,7 +7,9 @@
         <item name="android:windowBackground">@android:color/transparent</item>
     </style>
 
-    <style name="Base.Theme.F" parent="Theme.Material3.DayNight.NoActionBar">
+    <!-- Always dark, the color groups only change the accent colors. The first group keeps
+         the app's own palette through the color resources, the rest override them inline. -->
+    <style name="Base.Theme.F" parent="Theme.Material3.Dark.NoActionBar">
         <item name="myBackground">?attr/colorSurface</item>
         <item name="colorPrimary">@color/my_primary</item>
         <item name="colorOnPrimary">@color/my_on_primary</item>
@@ -18,13 +20,45 @@
         <item name="colorSecondaryContainer">@color/my_secondary_container</item>
         <item name="colorOnSecondaryContainer">@color/my_on_secondary_container</item>
         <item name="android:windowBackground">?attr/colorSurface</item>
+        <!-- Light system bar icons, since the window background is dark. -->
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 
-    <!-- Dark system bar icons, since the window background is light here. The night
-         variant flips both back to light icons. -->
-    <style name="Theme.F" parent="Base.Theme.F">
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+    <!-- The first color group, the app default; the others swap the eight accent colors. -->
+    <style name="Theme.F" parent="Base.Theme.F" />
+
+    <style name="Theme.F.Purple" parent="Base.Theme.F">
+        <item name="colorPrimary">#CFBCFF</item>
+        <item name="colorOnPrimary">#381E72</item>
+        <item name="colorPrimaryContainer">#4F378A</item>
+        <item name="colorOnPrimaryContainer">#E9DDFF</item>
+        <item name="colorSecondary">#CBC2DB</item>
+        <item name="colorOnSecondary">#332D41</item>
+        <item name="colorSecondaryContainer">#4A4458</item>
+        <item name="colorOnSecondaryContainer">#E8DEF8</item>
+    </style>
+
+    <style name="Theme.F.Blue" parent="Base.Theme.F">
+        <item name="colorPrimary">#B2C5FF</item>
+        <item name="colorOnPrimary">#002B72</item>
+        <item name="colorPrimaryContainer">#0040A1</item>
+        <item name="colorOnPrimaryContainer">#DAE2FF</item>
+        <item name="colorSecondary">#C0C6DD</item>
+        <item name="colorOnSecondary">#2A3042</item>
+        <item name="colorSecondaryContainer">#404659</item>
+        <item name="colorOnSecondaryContainer">#DCE2F9</item>
+    </style>
+
+    <style name="Theme.F.Green" parent="Base.Theme.F">
+        <item name="colorPrimary">#85D98E</item>
+        <item name="colorOnPrimary">#003913</item>
+        <item name="colorPrimaryContainer">#00531E</item>
+        <item name="colorOnPrimaryContainer">#A1F6A8</item>
+        <item name="colorSecondary">#B8CCB5</item>
+        <item name="colorOnSecondary">#243424</item>
+        <item name="colorSecondaryContainer">#3A4B3A</item>
+        <item name="colorOnSecondaryContainer">#D4E8D0</item>
     </style>
 
     <style name="Widget.F.StatCard" parent="Widget.Material3.CardView.Filled">

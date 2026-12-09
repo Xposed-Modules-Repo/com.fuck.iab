@@ -323,8 +323,8 @@ class ScriptsFragment : Fragment() {
         )
         view.findViewById<TextView>(R.id.detailLabel).text = ScriptStore.scriptLabel(context, script)
         view.findViewById<TextView>(R.id.detailPackage).text = when {
-            script.type == GLOBAL_REMOTE || script.type == ScriptType.OPT_IN ||
-                    script.packageName == global() -> script.summary ?: script.packageName
+            script.type == GLOBAL_REMOTE || script.type == ScriptType.OPT_IN ->
+                script.summary ?: script.packageName
             else -> script.packageName
         }
 
@@ -616,7 +616,6 @@ private class ScriptAdapter(
 
         holder.packageName.text = when {
             item.type == GLOBAL_REMOTE || item.type == ScriptType.OPT_IN -> item.summary
-            item.packageName == global() -> item.summary
             item.packageName == user_script() -> customScriptRunningOnEveryApp()
             else -> item.packageName
         }
