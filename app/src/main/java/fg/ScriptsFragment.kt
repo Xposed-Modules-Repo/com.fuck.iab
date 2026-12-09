@@ -71,8 +71,6 @@ import com.fuck.iab.com_android_vending
 import com.fuck.iab.com_farsitel_bazaar
 import com.fuck.iab.customScript
 import com.fuck.iab.customScriptRunningOnEveryApp
-import com.fuck.iab.disabled
-import com.fuck.iab.enabled
 import com.fuck.iab.fDroidOrg
 import com.fuck.iab.galaxyStore
 import com.fuck.iab.githubCom
@@ -438,8 +436,6 @@ class ScriptsFragment : Fragment() {
         view.findViewById<TextView>(R.id.meta).text = meta.joinToString(s4a9f2e())
 
 //        view.findViewById<TextView>(R.id.author).isVisible = details.author != null
-
-        view.findViewById<TextView>(R.id.detailStatus).text = if (details.enabled) enabled() else disabled()
 
         // scripts without a `// modified-at:` carry no date to show
         val modifiedRow = view.findViewById<View>(R.id.detailModifiedRow)

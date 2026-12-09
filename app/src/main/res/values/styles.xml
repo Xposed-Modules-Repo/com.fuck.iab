@@ -11,6 +11,8 @@
          the app's own palette through the color resources, the rest override them inline. -->
     <style name="Base.Theme.F" parent="Theme.Material3.Dark.NoActionBar">
         <item name="myBackground">?attr/colorSurface</item>
+        <!-- The wallpaper palette Material layers over this theme when dynamic color is on. -->
+        <item name="dynamicColorThemeOverlay">@style/ThemeOverlay.Material3.DynamicColors.Dark</item>
         <item name="colorPrimary">@color/my_primary</item>
         <item name="colorOnPrimary">@color/my_on_primary</item>
         <item name="colorPrimaryContainer">@color/my_primary_container</item>

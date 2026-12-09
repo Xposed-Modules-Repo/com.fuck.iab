@@ -68,24 +68,6 @@
             android:layout_marginTop="8dp"
             android:stretchColumns="1">
 
-            <TableRow android:id="@+id/detailStatusRow">
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingTop="6dp"
-                    android:paddingEnd="12dp"
-                    android:paddingBottom="6dp"
-                    android:text="Status"
-                    android:textAppearance="?attr/textAppearanceBodyMedium" />
-
-                <TextView
-                    android:id="@+id/detailStatus"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:gravity="end"
-                    android:textAppearance="?attr/textAppearanceBodyMedium" />
-            </TableRow>
-
             <TableRow android:id="@+id/detailModifiedRow">
                 <TextView
                     android:layout_width="wrap_content"

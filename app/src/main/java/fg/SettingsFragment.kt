@@ -1,6 +1,7 @@
 package fg
 
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -14,21 +15,21 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.fuck.iab.R
-import com.fuck.iab.ScriptStore
 import com.fuck.iab.billing_hooks_enabled
 import com.fuck.iab.frida_gum_enabled
 import com.google.android.material.materialswitch.MaterialSwitch
 import kotlinx.coroutines.launch
 
-// settings screen: the theme color groups and the two module toggles
+// settings screen: the theme palette with dynamic color, and the two module toggles
 class SettingsFragment : Fragment() {
 
     private val viewModel: MainViewModel by activityViewModels()
 
+    private lateinit var dynamicSwitch: MaterialSwitch
     private lateinit var billingSwitch: MaterialSwitch
     private lateinit var gumSwitch: MaterialSwitch
 
-    /** Set while the toggles are bound, so the listeners do not write back what they just read. */
+    /** Set while the toggles are bound from the view model state. */
     private var isBinding = false
 
     override fun onCreateView(
@@ -41,22 +42,41 @@ class SettingsFragment : Fragment() {
         val themeRows = v.findViewById<LinearLayout>(R.id.themeRows)
         val current = ThemeGroups.current(requireContext())
 
+        val tv = TypedValue()
+        requireContext().theme.resolveAttribute(androidx.appcompat.R.attr.colorPrimary, tv, true)
+        val accent = tv.data
+
         ThemeGroups.all.forEachIndexed { index, group ->
-            val row = inflater.inflate(R.layout.item_theme, themeRows, false)
+            val item = inflater.inflate(R.layout.item_theme, themeRows, false)
 
-            row.findViewById<TextView>(R.id.themeLabel).text = group.name
-            row.findViewById<ImageView>(R.id.themeSwatch).setColorFilter(group.swatch)
-            row.findViewById<ImageView>(R.id.themeCheck).isVisible = index == current
+            val label = item.findViewById<TextView>(R.id.themeLabel)
+            label.text = group.name
+            item.findViewById<ImageView>(R.id.themeSwatch).setColorFilter(group.swatch)
 
-            row.setOnClickListener { selectTheme(index) }
-            themeRows.addView(row)
+            val selected = index == current
+            item.findViewById<View>(R.id.themeRing).isVisible = selected
+            if (selected) label.setTextColor(accent)
+
+            item.setOnClickListener { selectTheme(index) }
+            themeRows.addView(item)
         }
 
+        // while the wallpaper colors drive the theme, the palette is only a fallback
+        themeRows.alpha = if (ThemeGroups.dynamicEnabled(requireContext())) 0.4f else 1f
+
+        dynamicSwitch = v.findViewById(R.id.dynamicSwitch)
         billingSwitch = v.findViewById(R.id.billingSwitch)
         gumSwitch = v.findViewById(R.id.gumSwitch)
 
+        v.findViewById<View>(R.id.dynamicRow).setOnClickListener { dynamicSwitch.toggle() }
         v.findViewById<View>(R.id.billingRow).setOnClickListener { billingSwitch.toggle() }
         v.findViewById<View>(R.id.gumRow).setOnClickListener { gumSwitch.toggle() }
+
+        dynamicSwitch.isChecked = ThemeGroups.dynamicEnabled(requireContext())
+        dynamicSwitch.setOnCheckedChangeListener { _, checked ->
+            ThemeGroups.setDynamic(requireContext(), checked)
+            requireActivity().recreate()
+        }
 
         billingSwitch.setOnCheckedChangeListener { _, checked ->
             if (isBinding) return@setOnCheckedChangeListener
