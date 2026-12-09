@@ -10,7 +10,7 @@ android {
         applicationId "com.fuck.iab"
         minSdk 26
         targetSdk 37
-        versionCode 63
+        versionCode 64
         versionName "1.8.1"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -53,7 +53,7 @@ android {
 
     packaging {
         jniLibs {
-            useLegacyPackaging false
+            useLegacyPackaging true
         }
     }
 }

@@ -11,6 +11,7 @@ import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
+import android.os.Process
 import android.util.Log
 import android.widget.Toast
 import com.fuck.iab.NativeBridge.startScript
@@ -645,20 +646,49 @@ class MainModule : XposedModule() {
     }
 
     private fun loadNativeLibrary(name: String) {
-        // useLegacyPackaging false
-        try {
-            System.loadLibrary(name)
-            return
-        } catch (e: Throwable) {
-//            log(e.message!!)
-//            e.printStackTrace()
+        val mapped = System.mapLibraryName(name)
+
+        // Installed module: PackageManager extracted lib/<abi>/ into the nativeLibraryDir at install time.
+        val nativeDir = moduleApplicationInfo.nativeLibraryDir
+        if (nativeDir != null) {
+            val library = File(nativeDir, mapped)
+            if (library.isFile) {
+                System.load(library.absolutePath)
+                return
+            }
         }
 
-        // useLegacyPackaging true (does not work in lspatch integrated method)
-//        val nativeDir = File(moduleApplicationInfo.nativeLibraryDir)
-//
-//        val library = File(nativeDir, System.mapLibraryName(name))
-//
-//        System.load(library.absolutePath)
+        // LSPatch integrated (or local) mode: the module is not an installed package, so PackageManager
+        // never computes a nativeLibraryDir for it and never extracts lib/ entries -- with legacy
+        // packaging they are deflate-compressed inside the module apk anyway. The .so still lives in
+        // the module apk LSPatch extracted into cache, so unzip it next to that apk (under a directory
+        // named after the apk, so an updated module never reuses a stale copy) and load it by path.
+        // Write-then-rename so concurrent processes of the target never see a half-written file.
+        val sourceDir = moduleApplicationInfo.sourceDir
+        if (sourceDir == null) {
+            System.loadLibrary(name)
+            return
+        }
+        val apk = File(sourceDir)
+        ZipFile(apk).use { zip ->
+            val (abi, entry) = Build.SUPPORTED_ABIS
+                .mapNotNull { a -> zip.getEntry("lib/$a/$mapped")?.let { a to it } }
+                .firstOrNull()
+                ?: throw FileNotFoundException("no lib/<abi>/$mapped entry in $sourceDir")
+            val target = File(apk.parentFile, "${apk.nameWithoutExtension}/$abi/$mapped")
+            if (!target.isFile || target.length() != entry.size) {
+                val dir = target.parentFile!!
+                dir.mkdirs()
+                val tmp = File(dir, "$mapped.${Process.myPid()}.tmp")
+                zip.getInputStream(entry).use { input ->
+                    tmp.outputStream().use { output -> input.copyTo(output) }
+                }
+                if (!tmp.renameTo(target)) {
+                    tmp.delete()
+                    if (!target.isFile) throw FileNotFoundException("cannot extract $mapped from $sourceDir")
+                }
+            }
+            System.load(target.absolutePath)
+        }
     }
 }
