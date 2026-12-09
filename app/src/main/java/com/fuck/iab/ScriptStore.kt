@@ -500,11 +500,6 @@ object ScriptStore {
         prefs.edit(commit = true) { putStringSet(key, names) }
     }
 
-    /** The two Settings toggles, kept in the same remote preferences as the script keys. */
-    fun billingHooksKey(): String = billing_hooks_enabled()
-
-    fun gumKey(): String = frida_gum_enabled()
-
     fun toggleEnabled(service: XposedService?, key: String): Boolean {
         if (service == null) return true
 

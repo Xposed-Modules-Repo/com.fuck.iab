@@ -97,13 +97,13 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Frida-gum"
+                    android:text="Frida Gum"
                     android:textAppearance="?attr/textAppearanceTitleSmall" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Run the global script with frida-gum"
+                    android:text="Load Frida Scripts when the target app starts"
                     android:textAppearance="?attr/textAppearanceBodySmall"
                     android:textColor="?android:attr/textColorSecondary" />
             </LinearLayout>

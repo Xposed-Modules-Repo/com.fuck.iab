@@ -82,7 +82,7 @@ class MainModule : XposedModule() {
     var scriptAuthor: String? = null
 
     companion object {
-//        const val TAG = "FKIAB"
+        const val TAG = "FKIAB"
 
 //        init {
 //            System.loadLibrary(dexkit())
@@ -90,7 +90,7 @@ class MainModule : XposedModule() {
     }
 
     private fun log(text: String) {
-//        log(Log.INFO, TAG, text)
+        log(Log.INFO, TAG, text)
     }
 
     override fun onModuleLoaded(param: ModuleLoadedParam) {
@@ -102,8 +102,13 @@ class MainModule : XposedModule() {
 //        log(Log.INFO, TAG, "remote supported: " + hasProp(PROP_CAP_REMOTE))
 //        log(Log.INFO, TAG, "api protection: " + hasProp(PROP_RT_API_PROTECTION))
 
-        loadNativeLibrary(dexkit())
-        loadNativeLibrary(nativehook())
+        if (toggleEnabled(billing_hooks_enabled())) {
+            loadNativeLibrary(dexkit())
+        }
+
+        if (toggleEnabled(frida_gum_enabled())) {
+            loadNativeLibrary(nativehook())
+        }
     }
 
     override fun onPackageLoaded(param: PackageLoadedParam) {
@@ -158,37 +163,40 @@ class MainModule : XposedModule() {
 
                     app = chain.thisObject as Application
 
-                    val bridge = DexKitBridge.create(applicationInfo.sourceDir)
-                    NativeBridge.dexKitBridge = bridge
+                    if (toggleEnabled(billing_hooks_enabled())) {
+                        val bridge = DexKitBridge.create(applicationInfo.sourceDir)
+                        NativeBridge.dexKitBridge = bridge
 
-                    if (toggleEnabled(ScriptStore.billingHooksKey())) {
                         hookOnServiceConnected(classLoader, bridge)
                         hookPurchaseVerificationMethods(classLoader, bridge)
                     }
 
-                    val global = readBundledScript(global())
+                    var script: String? = null
 
-                    val script = if (toggleEnabled(ScriptStore.gumKey()) && global != null) {
-                        val bs = packageScript(packageName)
-                        val (author, bundleScript) = if (bs == null || bs == "") {
-                            null to ""
-                        } else {
-                            customScript = true
-                            extractAuthor(bs)
+                    if (toggleEnabled(frida_gum_enabled())) {
+                        val global = readBundledScript(global())
+
+                        if (global != null) {
+                            val bs = packageScript(packageName)
+                            val (author, bundleScript) = if (bs == null || bs == "") {
+                                null to ""
+                            } else {
+                                customScript = true
+                                extractAuthor(bs)
+                            }
+                            scriptAuthor = author
+
+                            val userScriptForPackage = readUserScript(packageName)
+
+                            val globalUserScript = readUserScript(user_script())
+
+                            var combined = global.replace(RemoteScriptGlobal(), globalRemoteScript())
+                            combined = combined.replace(BundleScriptPackage(), bundleScript)
+                            combined = combined.replace(UserScriptGlobal(), globalUserScript ?: "")
+                            combined = combined.replace(UserScriptPackage(), userScriptForPackage ?: "")
+
+                            script = combined.ifEmpty { null }
                         }
-                        scriptAuthor = author
-
-                        val userScriptForPackage = readUserScript(packageName)
-
-                        val globalUserScript = readUserScript(user_script())
-
-                        var combined = global.replace(RemoteScriptGlobal(), globalRemoteScript())
-                        combined = combined.replace(BundleScriptPackage(), bundleScript)
-                        combined = combined.replace(UserScriptGlobal(), globalUserScript ?: "")
-                        combined = combined.replace(UserScriptPackage(), userScriptForPackage ?: "")
-                        combined.ifEmpty { null }
-                    } else {
-                        null
                     }
 
                     if (script != null) {
@@ -525,7 +533,7 @@ class MainModule : XposedModule() {
     }
 
     private fun readBundledScript(packageName: String): String? {
-        // global.js always runs: the settings page owns it, no toggle switches it off
+        // global.js always runs
         if (packageName != global() && isScriptDisabled(packageName, BUNDLED)) return null
         return readBundledScriptFile(packageName)
     }

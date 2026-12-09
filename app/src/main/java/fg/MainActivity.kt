@@ -118,7 +118,7 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
         val onHome = viewPager.currentItem == PAGE_SCRIPTS
 
         menu.findItem(R.id.action_logs_retry)?.isVisible = onLogs
-        menu.findItem(R.id.action_logs_clear)?.isVisible = onLogs
+//        menu.findItem(R.id.action_logs_clear)?.isVisible = onLogs
         menu.findItem(R.id.action_logs_copy)?.isVisible = onLogs
 
         menu.findItem(R.id.action_github)?.isVisible = onHome
@@ -134,10 +134,10 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
                 true
             }
 
-            R.id.action_logs_clear -> {
-                viewModel.clearLogView()
-                true
-            }
+//            R.id.action_logs_clear -> {
+//                viewModel.clearLogView()
+//                true
+//            }
 
             R.id.action_logs_copy -> {
                 copyLogs()

@@ -15,6 +15,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.fuck.iab.R
 import com.fuck.iab.ScriptStore
+import com.fuck.iab.billing_hooks_enabled
+import com.fuck.iab.frida_gum_enabled
 import com.google.android.material.materialswitch.MaterialSwitch
 import kotlinx.coroutines.launch
 
@@ -58,11 +60,11 @@ class SettingsFragment : Fragment() {
 
         billingSwitch.setOnCheckedChangeListener { _, checked ->
             if (isBinding) return@setOnCheckedChangeListener
-            viewModel.setToggle(ScriptStore.billingHooksKey(), checked)
+            viewModel.setToggle(billing_hooks_enabled(), checked)
         }
         gumSwitch.setOnCheckedChangeListener { _, checked ->
             if (isBinding) return@setOnCheckedChangeListener
-            viewModel.setToggle(ScriptStore.gumKey(), checked)
+            viewModel.setToggle(frida_gum_enabled(), checked)
         }
 
         bindToggles()
@@ -82,8 +84,8 @@ class SettingsFragment : Fragment() {
     private fun bindToggles() {
         isBinding = true
         try {
-            billingSwitch.isChecked = viewModel.toggleEnabled(ScriptStore.billingHooksKey())
-            gumSwitch.isChecked = viewModel.toggleEnabled(ScriptStore.gumKey())
+            billingSwitch.isChecked = viewModel.toggleEnabled(billing_hooks_enabled())
+            gumSwitch.isChecked = viewModel.toggleEnabled(frida_gum_enabled())
         } finally {
             isBinding = false
         }

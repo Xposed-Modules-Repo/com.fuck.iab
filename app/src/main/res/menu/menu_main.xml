@@ -11,11 +11,11 @@
         android:icon="@drawable/ic_content_copy"
         android:title="Copy"
         app:showAsAction="ifRoom" />
-    <item
-        android:id="@+id/action_logs_clear"
-        android:icon="@drawable/ic_delete"
-        android:title="Clear Log"
-        app:showAsAction="ifRoom" />
+<!--    <item-->
+<!--        android:id="@+id/action_logs_clear"-->
+<!--        android:icon="@drawable/ic_delete"-->
+<!--        android:title="Clear Log"-->
+<!--        app:showAsAction="ifRoom" />-->
     <item
         android:id="@+id/action_telegram"
         android:icon="@drawable/ic_telegram"
