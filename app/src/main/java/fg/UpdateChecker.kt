@@ -44,7 +44,7 @@ import java.net.URL
 object UpdateChecker {
 
     /** How long a fetch has to wait after the previous one. */
-    private const val FETCH_INTERVAL = 30L * 60L * 1000L
+    private const val FETCH_INTERVAL = 5 * 60L * 1000L
 
     /** How long a successful check keeps its answer. */
     private const val SUCCESS_INTERVAL = 24L * 60L * 60L * 1000L
@@ -64,15 +64,21 @@ object UpdateChecker {
                 val now = System.currentTimeMillis()
 
                 // Gate B: a fresh success already carries the answer; do not even fetch.
-                if (now - prefs.getLong(KEY_LAST_SUCCESS, 0L) < SUCCESS_INTERVAL) return@repeatOnLifecycle
+                if (now - prefs.getLong(KEY_LAST_SUCCESS, 0L) < SUCCESS_INTERVAL) {
+//                    Log.d("CHECK", "gate B did not pass")
+                    return@repeatOnLifecycle
+                }
 
-                Log.d("CHECK", "gate B passed")
+//                Log.d("CHECK", "gate B passed")
 
                 // Gate A: the fetch may only start once per FETCH_INTERVAL. The stamp is written
                 // synchronously, before the request, so check and stamp cannot interleave.
-                if (now - prefs.getLong(KEY_LAST_ATTEMPT, 0L) < FETCH_INTERVAL) return@repeatOnLifecycle
+                if (now - prefs.getLong(KEY_LAST_ATTEMPT, 0L) < FETCH_INTERVAL) {
+//                    Log.d("CHECK", "gate A did not pass")
+                    return@repeatOnLifecycle
+                }
 
-                Log.d("CHECK", "gate A passed")
+//                Log.d("CHECK", "gate A passed")
 
                 prefs.edit { putLong(KEY_LAST_ATTEMPT, now) }
 

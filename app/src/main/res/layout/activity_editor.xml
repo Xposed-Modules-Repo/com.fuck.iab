@@ -27,10 +27,8 @@
         android:layout_marginEnd="12dp"
         android:layout_marginBottom="12dp"
         android:background="@color/editor_card_bg"
-        android:paddingStart="12dp"
-        android:paddingEnd="16dp"
-        android:paddingTop="16dp"
-        android:paddingBottom="16dp">
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp">
 
         <io.github.rosemoe.sora.widget.CodeEditor
             android:id="@+id/editor"
