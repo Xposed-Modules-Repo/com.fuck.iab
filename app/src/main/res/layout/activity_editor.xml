@@ -14,12 +14,11 @@
 
     <!-- Sora draws its text from the view edge and ignores view padding, so the card wrapper
          carries the spacing the old TextInputLayout used to give: the 12dp margins keep the
-         card aligned with the Save button and the inner padding reproduces the box's inset.
-         With line numbers hidden Sora also hard-reserves a 5dp text region (its divider
-         column), so the start padding is 4dp smaller to land the text at the exact same
-         spot the old editor had. The card background matches the darcula theme background,
-         so the padded ring blends seamlessly into the editor surface. -->
+         card aligned with the Save button and the 2dp padding tightens the box around the
+         text. The card background matches the darcula background, so the padded ring blends
+         seamlessly into the editor surface; under AMOLED the activity repaints it black. -->
     <FrameLayout
+        android:id="@+id/editorCard"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"

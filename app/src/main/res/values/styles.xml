@@ -65,8 +65,9 @@
 
     <!-- The AMOLED true-black surfaces, applied on top of the theme the same way DynamicColors
          layers its own overlay, so the black also wins over the wallpaper colors. The group
-         palettes stay untouched; only the surface family goes black. The empty parent keeps the
-         style parentless: a dotted name without an explicit parent would make aapt2 look for a
+         palettes stay untouched; only the surface family goes black, and with it the elevation
+         tint that would lay colorPrimary back over the raised surfaces. The empty parent keeps
+         the style parentless: a dotted name without an explicit parent would make aapt2 look for a
          ThemeOverlay.F style that does not exist. -->
     <style name="ThemeOverlay.F.Amoled" parent="">
         <item name="colorSurface">@android:color/black</item>
@@ -77,6 +78,9 @@
         <item name="colorSurfaceContainerLowest">@android:color/black</item>
         <item name="colorSurfaceContainerHigh">@android:color/black</item>
         <item name="colorSurfaceContainerHighest">@android:color/black</item>
+        <!-- Material tints elevated surfaces with colorPrimary; over true black that tint only
+             reads as mud, so the overlay is switched off together with the surfaces. -->
+        <item name="elevationOverlayEnabled">false</item>
     </style>
 
     <style name="Widget.F.StatCard" parent="Widget.Material3.CardView.Filled">

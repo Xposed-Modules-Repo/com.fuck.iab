@@ -3,6 +3,7 @@ package fg
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Menu
@@ -98,6 +99,10 @@ class ScriptEditorActivity : AppCompatActivity() {
 
         editor = findViewById(R.id.editor)
         SoraSetup.apply(this, editor)
+        // the card ring blends into the editor surface, so under AMOLED it follows it to black
+        if (ThemeGroups.amoledEnabled(this)) {
+            findViewById<View>(R.id.editorCard).setBackgroundColor(Color.BLACK)
+        }
         // Sora defaults to the system sans; scripts read better monospaced
         editor.setTypefaceText(Typeface.MONOSPACE)
         // a published script is view-only: scroll and copy, never type into it

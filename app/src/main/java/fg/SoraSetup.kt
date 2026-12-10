@@ -1,6 +1,7 @@
 package fg
 
 import android.content.Context
+import android.graphics.Color
 import io.github.rosemoe.sora.langs.textmate.TextMateColorScheme
 import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
 import io.github.rosemoe.sora.langs.textmate.registry.FileProviderRegistry
@@ -9,6 +10,7 @@ import io.github.rosemoe.sora.langs.textmate.registry.ThemeRegistry
 import io.github.rosemoe.sora.langs.textmate.registry.model.ThemeModel
 import io.github.rosemoe.sora.langs.textmate.registry.provider.AssetsFileResolver
 import io.github.rosemoe.sora.widget.CodeEditor
+import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import org.eclipse.tm4e.core.internal.oniguruma.impl.onig.NativeOnigConfig
 import org.eclipse.tm4e.core.registry.IThemeSource
 
@@ -57,6 +59,13 @@ object SoraSetup {
         }
 
         editor.colorScheme = TextMateColorScheme.create(ThemeRegistry.getInstance())
+        // The TextMate background comes from the theme JSON, not from the theme attributes, so
+        // the AMOLED overlay never reaches it; on a true-black theme the scheme's background -
+        // and the line-number column it feeds - are painted black directly.
+        if (ThemeGroups.amoledEnabled(context)) {
+            editor.colorScheme.setColor(EditorColorScheme.WHOLE_BACKGROUND, Color.BLACK)
+            editor.colorScheme.setColor(EditorColorScheme.LINE_NUMBER_BACKGROUND, Color.BLACK)
+        }
         editor.setEditorLanguage(TextMateLanguage.create("source.js", true))
     }
 }
