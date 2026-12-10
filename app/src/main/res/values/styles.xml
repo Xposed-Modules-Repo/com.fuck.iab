@@ -63,6 +63,22 @@
         <item name="colorOnSecondaryContainer">#D4E8D0</item>
     </style>
 
+    <!-- The AMOLED true-black surfaces, applied on top of the theme the same way DynamicColors
+         layers its own overlay, so the black also wins over the wallpaper colors. The group
+         palettes stay untouched; only the surface family goes black. The empty parent keeps the
+         style parentless: a dotted name without an explicit parent would make aapt2 look for a
+         ThemeOverlay.F style that does not exist. -->
+    <style name="ThemeOverlay.F.Amoled" parent="">
+        <item name="colorSurface">@android:color/black</item>
+        <item name="colorSurfaceBright">@android:color/black</item>
+        <item name="colorSurfaceDim">@android:color/black</item>
+        <item name="colorSurfaceContainer">@android:color/black</item>
+        <item name="colorSurfaceContainerLow">@android:color/black</item>
+        <item name="colorSurfaceContainerLowest">@android:color/black</item>
+        <item name="colorSurfaceContainerHigh">@android:color/black</item>
+        <item name="colorSurfaceContainerHighest">@android:color/black</item>
+    </style>
+
     <style name="Widget.F.StatCard" parent="Widget.Material3.CardView.Filled">
         <item name="cardCornerRadius">20dp</item>
     </style>

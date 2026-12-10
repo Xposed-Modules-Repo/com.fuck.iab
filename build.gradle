@@ -1,4 +1,12 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
+buildscript {
+    dependencies {
+        // AGP 9's built-in Kotlin support takes the compiler from the buildscript classpath when
+        // it is there. Sora editor 0.24.7 is compiled with Kotlin 2.4, and the bundled fallback
+        // compiler is 2.2, which cannot read that metadata, so the 2.4.10 plugin has to be here.
+        classpath libs.kotlin.plugin
+    }
+}
 plugins {
     alias(libs.plugins.android.application) apply false
 }

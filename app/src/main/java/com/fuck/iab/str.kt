@@ -2251,3 +2251,83 @@ fun frida_gum_enabled(): String {
     }
     return sb.toString()
 }
+fun ImportScript(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(243, 215, 202, 213, 200, 206, 154, 201, 217, 200, 211, 202, 206)
+    for (num in arr) {
+        sb.append((num.xor(186)).toChar())
+    }
+    return sb.toString()
+}
+
+fun Import(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(141, 169, 180, 171, 182, 176)
+    for (num in arr) {
+        sb.append((num.xor(196)).toChar())
+    }
+    return sb.toString()
+}
+
+fun EnterALink(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(81, 122, 96, 113, 102, 52, 117, 52, 120, 125, 122, 127)
+    for (num in arr) {
+        sb.append((num.xor(20)).toChar())
+    }
+    return sb.toString()
+}
+
+fun CouldNotFetchTheScript(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(50, 30, 4, 29, 21, 81, 31, 30, 5, 81, 23, 20, 5, 18, 25, 81, 5, 25, 20, 81, 2, 18, 3, 24, 1, 5)
+    for (num in arr) {
+        sb.append((num.xor(113)).toChar())
+    }
+    return sb.toString()
+}
+
+fun NotATextScript(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(121, 88, 67, 23, 86, 23, 67, 82, 79, 67, 23, 68, 84, 69, 94, 71, 67)
+    for (num in arr) {
+        sb.append((num.xor(55)).toChar())
+    }
+    return sb.toString()
+}
+
+fun UpdateAvailable(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(163, 134, 146, 151, 130, 147, 214, 151, 128, 151, 159, 154, 151, 148, 154, 147)
+    for (num in arr) {
+        sb.append((num.xor(246)).toChar())
+    }
+    return sb.toString()
+}
+
+fun Download(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(178, 153, 129, 152, 154, 153, 151, 146)
+    for (num in arr) {
+        sb.append((num.xor(246)).toChar())
+    }
+    return sb.toString()
+}
+
+fun Close(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(221, 242, 241, 237, 251)
+    for (num in arr) {
+        sb.append((num.xor(158)).toChar())
+    }
+    return sb.toString()
+}
+
+fun httpsApiGithubComReposXposedModulesRepoComFuckIabReleasesLat8bfd61(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(253, 225, 225, 229, 230, 175, 186, 186, 244, 229, 252, 187, 242, 252, 225, 253, 224, 247, 187, 246, 250, 248, 186, 231, 240, 229, 250, 230, 186, 205, 229, 250, 230, 240, 241, 184, 216, 250, 241, 224, 249, 240, 230, 184, 199, 240, 229, 250, 186, 246, 250, 248, 187, 243, 224, 246, 254, 187, 252, 244, 247, 186, 231, 240, 249, 240, 244, 230, 240, 230, 186, 249, 244, 225, 240, 230, 225)
+    for (num in arr) {
+        sb.append((num.xor(149)).toChar())
+    }
+    return sb.toString()
+}

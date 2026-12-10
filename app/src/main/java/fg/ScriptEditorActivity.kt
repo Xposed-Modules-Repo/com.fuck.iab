@@ -1,11 +1,14 @@
 package fg
 
 import android.content.Context
+import android.content.DialogInterface
 import android.content.Intent
+import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -17,9 +20,13 @@ import com.fuck.iab.AreYouSure
 import com.fuck.iab.Cancel
 import com.fuck.iab.CouldNotSaveTheScript
 import com.fuck.iab.Delete
+import com.fuck.iab.EnterALink
+import com.fuck.iab.Import
+import com.fuck.iab.ImportScript
 import com.fuck.iab.NotConnectedToTheXposedService
 import com.fuck.iab.R
 import com.fuck.iab.RemoteFiles
+import com.fuck.iab.ScriptImport
 import com.fuck.iab.Script_saved
 import com.fuck.iab.ScriptStore
 import com.fuck.iab.UserScriptRemoved
@@ -36,15 +43,17 @@ import com.fuck.iab._js
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.textfield.TextInputEditText
 import io.github.libxposed.service.XposedService
+import io.github.rosemoe.sora.widget.CodeEditor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class ScriptEditorActivity : AppCompatActivity() {
 
-    private lateinit var input: TextInputEditText
+    private lateinit var editor: CodeEditor
     private var packageName: String = ""
     /** Set for global and opt-in scripts: shown, scrollable and copyable, but never editable. */
     private var readOnlyFile: String? = null
@@ -87,11 +96,12 @@ class ScriptEditorActivity : AppCompatActivity() {
         }
         toolbar.setNavigationOnClickListener { finish() }
 
-        input = findViewById(R.id.editorInput)
-        // TextView applies the multi-line input type at the very end of its constructor, after the
-        // XML attrs were read, and that forces wrapping back on - so android:scrollHorizontally
-        // can never win from XML and has to be re-applied from code.
-        input.setHorizontallyScrolling(true)
+        editor = findViewById(R.id.editor)
+        SoraSetup.apply(this, editor)
+        // Sora defaults to the system sans; scripts read better monospaced
+        editor.setTypefaceText(Typeface.MONOSPACE)
+        // a published script is view-only: scroll and copy, never type into it
+        editor.editable = !readOnly
 
         findViewById<MaterialButton>(R.id.editorSaveButton).apply {
             if (readOnly) {
@@ -125,6 +135,11 @@ class ScriptEditorActivity : AppCompatActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
+            R.id.action_import -> {
+                showImportDialog()
+                true
+            }
+
             R.id.action_revert -> {
                 confirmRemove()
                 true
@@ -155,8 +170,8 @@ class ScriptEditorActivity : AppCompatActivity() {
                 return@launch
             }
 
-            input.setText(content)
-            input.setSelection(0)
+            editor.setText(content)
+            editor.setSelection(0, 0)
         }
     }
 
@@ -184,18 +199,14 @@ class ScriptEditorActivity : AppCompatActivity() {
                 ScriptStore.headerOf(content, summary())
                     ?: scriptName.removePrefix(rs_())
 
-            // still scrollable and copyable, just impossible to type into
-            input.keyListener = null
-            input.isCursorVisible = false
-            input.setTextIsSelectable(true)
-            input.setText(content)
-            input.setSelection(0)
+            editor.setText(content)
+            editor.setSelection(0, 0)
         }
     }
 
     private fun save() {
         val current = service ?: return
-        val text = input.text?.toString().orEmpty()
+        val text = editor.text.toString()
 
 //        if (text.isBlank()) {
 //            Toast.makeText(this, R.string.toast_package_required, Toast.LENGTH_SHORT).show()
@@ -238,6 +249,80 @@ class ScriptEditorActivity : AppCompatActivity() {
             Toast.makeText(this@ScriptEditorActivity, UserScriptRemoved(), Toast.LENGTH_SHORT).show()
             finish()
         }
+    }
+
+    /**
+     * Imports a script from a GitHub or Gist link. The field comes pre-filled when the clipboard
+     * holds such a link; the fetched script replaces the editor content, and a failed fetch
+     * keeps the dialog open with a toast.
+     */
+    private fun showImportDialog() {
+        val view = layoutInflater.inflate(R.layout.dialog_import_script, null)
+        val field = view.findViewById<TextInputEditText>(R.id.importInput)
+        val progress = view.findViewById<LinearProgressIndicator>(R.id.importProgress)
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(ImportScript())
+            .setView(view)
+            .setNegativeButton(Cancel(), null)
+            .setPositiveButton(Import(), null)
+            .show()
+
+        val positive = dialog.getButton(DialogInterface.BUTTON_POSITIVE)
+        val negative = dialog.getButton(DialogInterface.BUTTON_NEGATIVE)
+
+        // the clipboard pre-fills the field when it holds a GitHub or Gist link
+        ScriptImport.linkInClipboard(this)?.let {
+            field.setText(it)
+            // the cursor stays at the end of the pre-filled link
+            field.setSelection(it.length)
+        }
+
+        fun importNow() {
+            val url = field.text?.toString()?.trim().orEmpty()
+            if (url.isEmpty()) {
+                Toast.makeText(this, EnterALink(), Toast.LENGTH_SHORT).show()
+                return
+            }
+
+            progress.isVisible = true
+            positive.isEnabled = false
+            negative.isEnabled = false
+
+            lifecycleScope.launch {
+                val outcome = withContext(Dispatchers.IO) { ScriptImport.fetch(url) }
+
+                progress.isVisible = false
+                positive.isEnabled = true
+                negative.isEnabled = true
+
+                when (outcome) {
+                    is ScriptImport.Outcome.Imported -> {
+                        dialog.dismiss()
+                        editor.setText(outcome.text)
+                        editor.setSelection(0, 0)
+                    }
+
+                    is ScriptImport.Outcome.Failed ->
+                        Toast.makeText(this@ScriptEditorActivity, outcome.message, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        positive.setOnClickListener { importNow() }
+        field.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
+                importNow()
+                true
+            } else {
+                false
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        editor.release()
     }
 
     companion object {

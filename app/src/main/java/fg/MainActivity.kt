@@ -104,6 +104,11 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
         })
 
         titleFor(PAGE_SCRIPTS)
+
+        // every entry looks for a newer release on GitHub
+        if (savedInstanceState == null) {
+            UpdateChecker.check(this)
+        }
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {

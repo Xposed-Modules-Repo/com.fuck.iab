@@ -9,4 +9,8 @@
     <color name="my_on_secondary_container">#261A00</color>
     <!-- Icons drawn as a plain src, which nothing tints. -->
     <color name="my_icon">#49454F</color>
+
+    <!-- Editor card behind the Sora editor; matches the darcula theme background in
+         assets/textmate/darcula.json so the wrapper's padding blends into the editor. -->
+    <color name="editor_card_bg">#FF242424</color>
 </resources>

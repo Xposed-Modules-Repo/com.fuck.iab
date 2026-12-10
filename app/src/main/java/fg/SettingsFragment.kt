@@ -25,6 +25,7 @@ class SettingsFragment : Fragment() {
 
     private val viewModel: MainViewModel by activityViewModels()
 
+    private lateinit var amoledSwitch: MaterialSwitch
     private lateinit var dynamicSwitch: MaterialSwitch
     private lateinit var billingSwitch: MaterialSwitch
     private lateinit var gumSwitch: MaterialSwitch
@@ -64,13 +65,21 @@ class SettingsFragment : Fragment() {
         // while the wallpaper colors drive the theme, the palette is only a fallback
         themeRows.alpha = if (ThemeGroups.dynamicEnabled(requireContext())) 0.4f else 1f
 
+        amoledSwitch = v.findViewById(R.id.amoledSwitch)
         dynamicSwitch = v.findViewById(R.id.dynamicSwitch)
         billingSwitch = v.findViewById(R.id.billingSwitch)
         gumSwitch = v.findViewById(R.id.gumSwitch)
 
+        v.findViewById<View>(R.id.amoledRow).setOnClickListener { amoledSwitch.toggle() }
         v.findViewById<View>(R.id.dynamicRow).setOnClickListener { dynamicSwitch.toggle() }
         v.findViewById<View>(R.id.billingRow).setOnClickListener { billingSwitch.toggle() }
         v.findViewById<View>(R.id.gumRow).setOnClickListener { gumSwitch.toggle() }
+
+        amoledSwitch.isChecked = ThemeGroups.amoledEnabled(requireContext())
+        amoledSwitch.setOnCheckedChangeListener { _, checked ->
+            ThemeGroups.setAmoled(requireContext(), checked)
+            requireActivity().recreate()
+        }
 
         dynamicSwitch.isChecked = ThemeGroups.dynamicEnabled(requireContext())
         dynamicSwitch.setOnCheckedChangeListener { _, checked ->

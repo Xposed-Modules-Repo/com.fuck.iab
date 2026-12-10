@@ -12,25 +12,33 @@
         android:layout_height="?attr/actionBarSize"
         app:navigationIcon="?attr/homeAsUpIndicator" />
 
-    <com.google.android.material.textfield.TextInputLayout
+    <!-- Sora draws its text from the view edge and ignores view padding, so the card wrapper
+         carries the spacing the old TextInputLayout used to give: the 12dp margins keep the
+         card aligned with the Save button and the inner padding reproduces the box's inset.
+         With line numbers hidden Sora also hard-reserves a 5dp text region (its divider
+         column), so the start padding is 4dp smaller to land the text at the exact same
+         spot the old editor had. The card background matches the darcula theme background,
+         so the padded ring blends seamlessly into the editor surface. -->
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_weight="1"
         android:layout_marginStart="12dp"
         android:layout_marginEnd="12dp"
         android:layout_marginBottom="12dp"
-        android:layout_weight="1">
+        android:background="@color/editor_card_bg"
+        android:paddingStart="12dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="16dp"
+        android:paddingBottom="16dp">
 
-        <com.google.android.material.textfield.TextInputEditText
-            android:id="@+id/editorInput"
+        <io.github.rosemoe.sora.widget.CodeEditor
+            android:id="@+id/editor"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:fontFamily="monospace"
-            android:gravity="top|start"
-            android:inputType="textMultiLine|textNoSuggestions|textVisiblePassword"
-            android:scrollbars="horizontal"
-            android:scrollHorizontally="true"
-            android:textSize="12sp" />
-    </com.google.android.material.textfield.TextInputLayout>
+            app:lineNumberVisible="false"
+            app:textSize="12sp" />
+    </FrameLayout>
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/editorSaveButton"
