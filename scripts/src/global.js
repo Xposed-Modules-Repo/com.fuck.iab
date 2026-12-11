@@ -7,8 +7,6 @@ import JavaBridge from "../libs/frida-java-bridge.js";
 
 export const Java = JavaBridge
 
-globalThis.FRIDA_JAVA_BRIDGE_DISABLE_JVMTI = true;
-
 REMOTE_SCRIPT_GLOBAL
 
 try { BUNDLE_SCRIPT_PACKAGE } catch(e) { console.log(e) }
@@ -57,7 +55,36 @@ export function findFactoryByClassName(className) {
         }
     }
 
-    return null;
+    // Fallback: Java.enumerateClassLoadersSync() only walks the ClassLinker's
+    // loader list, which misses class loaders created outside of it - notably
+    // LSPosed's module class loader (an InMemoryDexClassLoader). Scan the heap
+    // for ClassLoader instances instead and keep the first one that can load
+    // the class. Java.choose is synchronous and honours the "stop" sentinel.
+    let found = null;
+
+    Java.choose("java.lang.ClassLoader", {
+        onMatch: function (loader) {
+            if (found !== null) {
+                return "stop";
+            }
+
+            try {
+                const factory = Java.ClassFactory.get(loader);
+
+                factory.use(className);
+
+                found = factory;
+
+                return "stop";
+            } catch (e) {
+                return "continue";
+            }
+        },
+        onComplete: function () {
+        }
+    });
+
+    return found;
 }
 
 export function findClass(name) {
@@ -68,7 +95,29 @@ export function findClass(name) {
         }
     }
 
-    return null
+    // Fallback: heap scan for loaders the ClassLinker enumeration misses
+    // (see findFactoryByClassName).
+    let found = null;
+
+    Java.choose("java.lang.ClassLoader", {
+        onMatch: function (loader) {
+            if (found !== null) {
+                return "stop";
+            }
+
+            try {
+                found = Java.ClassFactory.get(loader).use(name);
+
+                return "stop";
+            } catch (e) {
+                return "continue";
+            }
+        },
+        onComplete: function () {
+        }
+    });
+
+    return found;
 }
 
 export function toast(text) {
