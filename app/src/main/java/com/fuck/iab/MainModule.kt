@@ -105,7 +105,7 @@ class MainModule : XposedModule() {
 //        log(Log.INFO, TAG, "remote supported: " + hasProp(PROP_CAP_REMOTE))
 //        log(Log.INFO, TAG, "api protection: " + hasProp(PROP_RT_API_PROTECTION))
 
-        if (toggleEnabled(billing_hooks_enabled())) {
+        if (toggleEnabled(billing_hooks_enabled()) || toggleEnabled(frida_gum_enabled())) {
             loadNativeLibrary(dexkit())
         }
 
@@ -166,18 +166,23 @@ class MainModule : XposedModule() {
 
                     app = chain.thisObject as Application
 
-                    if (toggleEnabled(billing_hooks_enabled())) {
+                    val billingHooksEnabled = toggleEnabled(billing_hooks_enabled())
+                    val fridaGumEnabled = toggleEnabled(frida_gum_enabled())
+
+                    if (billingHooksEnabled || fridaGumEnabled) {
                         val bridge = DexKitBridge.create(applicationInfo.sourceDir)
                         NativeBridge.dexKitBridge = bridge
 
-                        hookOnServiceConnected(app, iabProviders, ::hook, ::log, classLoader, bridge)
-                        hookPurchaseVerificationMethods(app, ::hook, ::log, classLoader, bridge)
-                        hookRuStoreNewSdk(app, ::hook, ::log, classLoader, bridge)
+                        if (billingHooksEnabled) {
+                            hookOnServiceConnected(app, iabProviders, ::hook, ::log, classLoader, bridge)
+                            hookPurchaseVerificationMethods(app, ::hook, ::log, classLoader, bridge)
+                            hookRuStoreNewSdk(app, ::hook, ::log, classLoader, bridge)
+                        }
                     }
 
                     var script: String? = null
 
-                    if (toggleEnabled(frida_gum_enabled())) {
+                    if (fridaGumEnabled) {
                         val global = readBundledScript(global())
 
                         if (global != null) {
