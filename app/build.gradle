@@ -58,6 +58,12 @@ android {
         jniLibs {
             useLegacyPackaging true
         }
+        resources {
+            // joni/jcodings are only a fallback regex backend for the textmate
+            // highlighting; oniguruma-native is always bundled, so their
+            // encoding tables are never read and only add size to the apk.
+            excludes += ['tables/**']
+        }
     }
 }
 
