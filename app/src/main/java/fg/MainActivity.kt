@@ -56,16 +56,21 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
         setContentView(R.layout.activity_main)
 
         val root = findViewById<View>(R.id.root)
+        // Draw behind the system bars on every version. The framework default for edge-to-edge
+        // differs between Android versions, and on Android 15 it is not even stable across
+        // recreate(), which left a gap under the status bar or a colored status bar.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowCompat.getInsetsController(window, root).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
         }
-        root.post {
-            val rootWindowInsets = ViewCompat.getRootWindowInsets(root) ?: return@post
-            val systemBars = rootWindowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
-            // The bottom bar sits in the navigation bar area itself, so the root keeps no
-            // bottom padding and the bar's surface fills that strip instead of leaving a gap.
-            root.setPadding(systemBars.left, systemBars.top, systemBars.right, 0)
+        // The root offsets its content below the status bar; the bottom bar sits in the
+        // navigation bar area itself, so the root keeps no bottom padding and the bar's
+        // surface fills that strip instead of leaving a gap.
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(bars.left, bars.top, bars.right, 0)
+            insets
         }
 
         toolbar = findViewById(R.id.toolbar)

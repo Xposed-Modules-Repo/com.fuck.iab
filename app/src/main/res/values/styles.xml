@@ -22,6 +22,9 @@
         <item name="colorSecondaryContainer">@color/my_secondary_container</item>
         <item name="colorOnSecondaryContainer">@color/my_on_secondary_container</item>
         <item name="android:windowBackground">?attr/colorSurface</item>
+        <!-- The status bar matches the window background, so the AMOLED overlay turns it black
+             along with everything else; the inherited Material default used colorPrimary. -->
+        <item name="android:statusBarColor">?attr/colorSurface</item>
         <!-- Light system bar icons, since the window background is dark. -->
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>

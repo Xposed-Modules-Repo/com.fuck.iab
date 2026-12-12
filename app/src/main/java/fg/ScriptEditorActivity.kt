@@ -68,6 +68,9 @@ class ScriptEditorActivity : AppCompatActivity() {
         setContentView(R.layout.activity_editor)
 
         val root = findViewById<View>(R.id.editorRoot)
+        // Same as the main activity: draw behind the system bars on every version instead of
+        // relying on the framework default, which is not stable across Android versions.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowCompat.getInsetsController(window, root).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
