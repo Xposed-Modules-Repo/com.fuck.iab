@@ -86,6 +86,80 @@
         <item name="elevationOverlayEnabled">false</item>
     </style>
 
+    <!-- Typography: bundle Roboto so every device renders the same font.
+
+         Material's typescale styles are the single funnel for all app text: every layout
+         uses ?attr/textAppearance*, and the Material widgets (toolbar title, bottom-nav
+         labels, buttons, chips, text-field labels, dialog title/body) all resolve through
+         those same attributes, so overriding the fifteen roles below restyles the whole
+         app without touching a single TextView. Each style keeps its Material parent,
+         which supplies the size and letter spacing, and only re-points the family at the
+         bundled font. The regular roles map to Roboto Regular and the medium roles
+         (titles and labels) to Roboto Medium, preserving the weight hierarchy. Both the
+         AppCompat and framework fontFamily attributes are set, matching what Material
+         itself does. The *Emphasized variants are deliberately not overridden because
+         nothing in the app references them. -->
+    <style name="TextAppearance.Material3.DisplayLarge" parent="TextAppearance.M3.Sys.Typescale.DisplayLarge">
+        <item name="fontFamily">@font/roboto_regular</item>
+        <item name="android:fontFamily">@font/roboto_regular</item>
+    </style>
+    <style name="TextAppearance.Material3.DisplayMedium" parent="TextAppearance.M3.Sys.Typescale.DisplayMedium">
+        <item name="fontFamily">@font/roboto_regular</item>
+        <item name="android:fontFamily">@font/roboto_regular</item>
+    </style>
+    <style name="TextAppearance.Material3.DisplaySmall" parent="TextAppearance.M3.Sys.Typescale.DisplaySmall">
+        <item name="fontFamily">@font/roboto_regular</item>
+        <item name="android:fontFamily">@font/roboto_regular</item>
+    </style>
+    <style name="TextAppearance.Material3.HeadlineLarge" parent="TextAppearance.M3.Sys.Typescale.HeadlineLarge">
+        <item name="fontFamily">@font/roboto_regular</item>
+        <item name="android:fontFamily">@font/roboto_regular</item>
+    </style>
+    <style name="TextAppearance.Material3.HeadlineMedium" parent="TextAppearance.M3.Sys.Typescale.HeadlineMedium">
+        <item name="fontFamily">@font/roboto_regular</item>
+        <item name="android:fontFamily">@font/roboto_regular</item>
+    </style>
+    <style name="TextAppearance.Material3.HeadlineSmall" parent="TextAppearance.M3.Sys.Typescale.HeadlineSmall">
+        <item name="fontFamily">@font/roboto_regular</item>
+        <item name="android:fontFamily">@font/roboto_regular</item>
+    </style>
+    <style name="TextAppearance.Material3.TitleLarge" parent="TextAppearance.M3.Sys.Typescale.TitleLarge">
+        <item name="fontFamily">@font/roboto_regular</item>
+        <item name="android:fontFamily">@font/roboto_regular</item>
+    </style>
+    <style name="TextAppearance.Material3.TitleMedium" parent="TextAppearance.M3.Sys.Typescale.TitleMedium">
+        <item name="fontFamily">@font/roboto_medium</item>
+        <item name="android:fontFamily">@font/roboto_medium</item>
+    </style>
+    <style name="TextAppearance.Material3.TitleSmall" parent="TextAppearance.M3.Sys.Typescale.TitleSmall">
+        <item name="fontFamily">@font/roboto_medium</item>
+        <item name="android:fontFamily">@font/roboto_medium</item>
+    </style>
+    <style name="TextAppearance.Material3.BodyLarge" parent="TextAppearance.M3.Sys.Typescale.BodyLarge">
+        <item name="fontFamily">@font/roboto_regular</item>
+        <item name="android:fontFamily">@font/roboto_regular</item>
+    </style>
+    <style name="TextAppearance.Material3.BodyMedium" parent="TextAppearance.M3.Sys.Typescale.BodyMedium">
+        <item name="fontFamily">@font/roboto_regular</item>
+        <item name="android:fontFamily">@font/roboto_regular</item>
+    </style>
+    <style name="TextAppearance.Material3.BodySmall" parent="TextAppearance.M3.Sys.Typescale.BodySmall">
+        <item name="fontFamily">@font/roboto_regular</item>
+        <item name="android:fontFamily">@font/roboto_regular</item>
+    </style>
+    <style name="TextAppearance.Material3.LabelLarge" parent="TextAppearance.M3.Sys.Typescale.LabelLarge">
+        <item name="fontFamily">@font/roboto_medium</item>
+        <item name="android:fontFamily">@font/roboto_medium</item>
+    </style>
+    <style name="TextAppearance.Material3.LabelMedium" parent="TextAppearance.M3.Sys.Typescale.LabelMedium">
+        <item name="fontFamily">@font/roboto_medium</item>
+        <item name="android:fontFamily">@font/roboto_medium</item>
+    </style>
+    <style name="TextAppearance.Material3.LabelSmall" parent="TextAppearance.M3.Sys.Typescale.LabelSmall">
+        <item name="fontFamily">@font/roboto_medium</item>
+        <item name="android:fontFamily">@font/roboto_medium</item>
+    </style>
+
     <style name="Widget.F.StatCard" parent="Widget.Material3.CardView.Filled">
         <item name="cardCornerRadius">20dp</item>
     </style>

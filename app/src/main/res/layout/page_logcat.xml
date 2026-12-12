@@ -39,7 +39,7 @@
             android:id="@+id/logcatView"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:fontFamily="monospace"
+            android:fontFamily="@font/droid_sans_mono"
             android:padding="12dp"
             android:textIsSelectable="true"
             android:textSize="13sp" />

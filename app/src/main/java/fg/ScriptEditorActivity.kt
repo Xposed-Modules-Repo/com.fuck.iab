@@ -12,6 +12,7 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -106,8 +107,11 @@ class ScriptEditorActivity : AppCompatActivity() {
         if (ThemeGroups.amoledEnabled(this)) {
             findViewById<View>(R.id.editorCard).setBackgroundColor(Color.BLACK)
         }
-        // Sora defaults to the system sans; scripts read better monospaced
-        editor.setTypefaceText(Typeface.MONOSPACE)
+        // Sora defaults to the system sans; scripts read better monospaced, and the
+        // bundled Droid Sans Mono keeps the editor identical on every device
+        editor.setTypefaceText(
+            ResourcesCompat.getFont(this, R.font.droid_sans_mono) ?: Typeface.MONOSPACE
+        )
         // a published script is view-only: scroll and copy, never type into it
         editor.editable = !readOnly
 
