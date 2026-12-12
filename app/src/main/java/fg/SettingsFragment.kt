@@ -17,6 +17,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.fuck.iab.R
 import com.fuck.iab.billing_hooks_enabled
 import com.fuck.iab.frida_gum_enabled
+import com.google.android.material.color.DynamicColors
 import com.google.android.material.materialswitch.MaterialSwitch
 import kotlinx.coroutines.launch
 
@@ -62,8 +63,14 @@ class SettingsFragment : Fragment() {
             themeRows.addView(item)
         }
 
+        // The wallpaper palette needs Android 12 and up, and on Android 12 only the
+        // manufacturers Material lists; the option is hidden where it can never work.
+        val dynamicAvailable = DynamicColors.isDynamicColorAvailable()
+        v.findViewById<View>(R.id.dynamicRow).isVisible = dynamicAvailable
+
         // while the wallpaper colors drive the theme, the palette is only a fallback
-        themeRows.alpha = if (ThemeGroups.dynamicEnabled(requireContext())) 0.4f else 1f
+        themeRows.alpha =
+            if (dynamicAvailable && ThemeGroups.dynamicEnabled(requireContext())) 0.4f else 1f
 
         amoledSwitch = v.findViewById(R.id.amoledSwitch)
         dynamicSwitch = v.findViewById(R.id.dynamicSwitch)
