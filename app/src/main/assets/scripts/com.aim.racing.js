@@ -1,0 +1,7 @@
+// name: Extreme Car Driving
+// url: https://play.google.com/store/apps/details?id=com.aim.racing
+// author: LoloGX 
+// description: Bypass IAP for car packs and (Gold/Gems)
+// modified-at: 20/12/2026 22:58
+// version: 1
+(()=>{var c=0;function i(){if(typeof Il2Cpp>"u"||!Process.findModuleByName("libil2cpp.so")){c++,c<120&&setTimeout(i,500);return}Il2Cpp.perform(()=>{try{let o=Il2Cpp.domain.assembly("Assembly-CSharp"),s=o.image.tryClass("ManagerCarPacks");if(s)try{s.method("PurchaseBundle").implementation=function(n){console.log("[+] Car Bundle intercepted. Granting...");for(let e=0;e<=10;e++)try{let t=n.method("GetInApp").invoke(e);if(t&&!t.isNull()){this.method("PurchaseSuccessful").invoke(t,!1),console.log("[+] Car Bundle granted!");break}}catch{}}}catch{}let a=o.image.tryClass("InAppsManager");if(a)try{a.method("OnPurchaseFailed").overloads.forEach(n=>{n.implementation=function(){console.log("[+] Currency IAP Cancel intercepted. Forcing SUCCESS.");try{let e=this.field("_pendingPurchase").value;e&&!e.isNull()&&(this.method("OnPurchaseConfirmed").invoke(e),console.log("[+] Currency granted!"))}catch(e){console.log("[-] Grant error: "+e.message)}}})}catch{}let r=o.image.tryClass("ConsumerIAP");if(r)try{r.method("ProcessPurchase").implementation=function(n){return 0}}catch{}console.log("[+] IAP Hooks Applicati con Successo!")}catch(o){console.log("[-] Errore globale: "+o.message)}})}setImmediate(i);})();
