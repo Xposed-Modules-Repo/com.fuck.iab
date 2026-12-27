@@ -52,7 +52,13 @@ class LogFragment : Fragment() {
                     logcatView.append(log)
 
                     if (logcatView.length() > 100000) {
-                        logcatView.text = logcatView.text.takeLast(50000)
+                        val tail = logcatView.text.takeLast(50000)
+                        val cut = tail.indexOf('\n')
+                        logcatView.text = if (cut != -1 && cut + 1 < tail.length) {
+                            tail.subSequence(cut + 1, tail.length)
+                        } else {
+                            tail
+                        }
                     }
 
                     scrollToBottom()

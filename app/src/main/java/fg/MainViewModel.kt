@@ -81,51 +81,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private var logcatJob: Job? = null
+    @Volatile
+    private var logcatProcess: Process? = null
 
-//    fun startLogcatStreaming() {
-//        if (logcatJob != null) {
-//            return
-//        }
-//
-//        logcatJob = viewModelScope.launch(Dispatchers.IO) {
-//            try {
-//                val process = Runtime.getRuntime().exec(
-//                    arrayOf(
-//                        su(),
-//                        _c(),
-//                        logcat__v_tag__s_FKIAB_V_FRIDA_V()
-//                    )
-//                )
-//                val reader = process.inputStream.bufferedReader()
-//                while (isActive) {
-//                    val line = reader.readLine() ?: break
-//
-//                    val index = line.indexOf(": ")
-//
-//                    val clean = if (index != -1) {
-//                        line.substring(0, index)
-//                            .replace(Regex(__A_Z__()), "")
-//                            .trim() +
-//                                _s_() +
-//                                line.substring(index + 2)
-//                    } else {
-//                        line
-//                    }
-//
-//                    withContext(Dispatchers.Main) {
-//                        addLog(clean + "\n")
-//                    }
-//                }
-//            } catch (e: Exception) {
-//                withContext(Dispatchers.Main) {
-//                    addLog("${Error__()}${e.message}\n")
-//                }
-//            }
-//        }
-//    }
+    private val allowedTagRegex = Regex("^[VDIWEFA]/\\s*(FKIAB|FRIDA)(?:\\(\\s*\\d+\\))?:\\s")
+    private val anyTagRegex = Regex("^[VDIWEFA]/[^:]+:\\s")
 
     fun startLogcatStreaming(clearLogs: Boolean) {
-        if (logcatJob != null) {
+        if (logcatJob?.isActive == true) {
             return
         }
 
@@ -142,6 +105,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 withContext(Dispatchers.Main) { addLog(ReadingTheModuleLogNeedsRootTheAppRunsSuLogcatAndNoSuWasFoun944dea() + newline()) }
                 return@launch
             }
+            logcatProcess = process
 
             try {
                 val reader = process.inputStream.bufferedReader()
@@ -164,28 +128,75 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     return@launch
                 }
 
+                var inAllowedEntry = false
+                var lastCleanLine: String? = null
+                var duplicateCount = 0
+
                 while (isActive) {
-                    val index = line.indexOf(se26549())
+                    val raw = line
+
+                    if (raw.startsWith("--------- beginning of ")) {
+                        line = reader.readLine() ?: break
+                        continue
+                    }
+
+                    // Keep only FKIAB / FRIDA entries (and their continuation lines) even if
+                    // a device's su/logcat ignores the -s filter flag.
+                    val isTaggedLine = anyTagRegex.containsMatchIn(raw)
+                    if (isTaggedLine) {
+                        inAllowedEntry = allowedTagRegex.containsMatchIn(raw)
+                        if (!inAllowedEntry) {
+                            line = reader.readLine() ?: break
+                            continue
+                        }
+                    } else if (!inAllowedEntry) {
+                        line = reader.readLine() ?: break
+                        continue
+                    }
+
+                    val index = raw.indexOf(se26549())
 
                     val clean = if (index != -1) {
-                        line.substring(0, index)
+                        raw.substring(0, index)
                             .replace(Regex(__A_Z__()), "")
                             .trim() +
                                 _s_() +
-                                line.substring(index + 2)
+                                raw.substring(index + 2)
                     } else {
-                        line
+                        raw
                     }
 
-                    withContext(Dispatchers.Main) {
-                        addLog(clean + newline())
+                    // Collapse consecutive identical lines so looping scripts cannot flood the view.
+                    if (clean == lastCleanLine) {
+                        duplicateCount++
+                        if (duplicateCount == 1) {
+                            withContext(Dispatchers.Main) {
+                                addLog("  (repeated...)" + newline())
+                            }
+                        }
+                    } else {
+                        lastCleanLine = clean
+                        duplicateCount = 0
+                        withContext(Dispatchers.Main) {
+                            addLog(clean + newline())
+                        }
                     }
 
                     line = reader.readLine() ?: break
                 }
             } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    addLog(String.format(CouldNotReadTheLog1S(), e.message ?: e.javaClass.simpleName) + newline())
+                if (isActive) {
+                    withContext(Dispatchers.Main) {
+                        addLog(String.format(CouldNotReadTheLog1S(), e.message ?: e.javaClass.simpleName) + newline())
+                    }
+                }
+            } finally {
+                try {
+                    process.destroy()
+                } catch (_: Exception) {
+                }
+                if (logcatProcess === process) {
+                    logcatProcess = null
                 }
             }
         }
@@ -194,6 +205,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun retryLogcatStreaming() {
         logcatJob?.cancel()
         logcatJob = null
+        try {
+            logcatProcess?.destroy()
+        } catch (_: Exception) {
+        }
+        logcatProcess = null
         clearLogView()
         startLogcatStreaming(true)
     }
@@ -276,6 +292,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         logcatJob?.cancel()
+        try {
+            logcatProcess?.destroy()
+        } catch (_: Exception) {
+        }
+        logcatProcess = null
         super.onCleared()
     }
 
