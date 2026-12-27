@@ -11,13 +11,16 @@ import android.view.MenuItem
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
+import java.io.File
 import com.fuck.iab.AreYouSure
 import com.fuck.iab.Cancel
 import com.fuck.iab.CouldNotSaveTheScript
@@ -63,6 +66,14 @@ class ScriptEditorActivity : AppCompatActivity() {
 
     private val readOnly: Boolean get() = readOnlyFile != null
 
+    private var externalEditFile: File? = null
+    private var externalEditLastModified: Long = 0L
+
+    private val externalEditorLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            syncExternalEdit()
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ThemeGroups.apply(this)
@@ -86,6 +97,14 @@ class ScriptEditorActivity : AppCompatActivity() {
         readOnlyFile = intent.getStringExtra(EXTRA_READONLY_FILE)
         packageName = intent.getStringExtra(EXTRA_PACKAGE) ?: ""
         service = MainApplication.getService()
+
+        savedInstanceState?.getString(STATE_EXTERNAL_FILE)?.let { path ->
+            val file = File(path)
+            if (file.exists()) {
+                externalEditFile = file
+                externalEditLastModified = savedInstanceState.getLong(STATE_EXTERNAL_MODIFIED, 0L)
+            }
+        }
 
         val toolbar = findViewById<MaterialToolbar>(R.id.editorToolbar)
         setSupportActionBar(toolbar)
@@ -157,7 +176,65 @@ class ScriptEditorActivity : AppCompatActivity() {
                 true
             }
 
+            R.id.action_open_external -> {
+                openInExternalEditor()
+                true
+            }
+
             else -> super.onOptionsItemSelected(item)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        syncExternalEdit()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        externalEditFile?.let { file ->
+            outState.putString(STATE_EXTERNAL_FILE, file.absolutePath)
+            outState.putLong(STATE_EXTERNAL_MODIFIED, externalEditLastModified)
+        }
+    }
+
+    private fun openInExternalEditor() {
+        if (readOnly) return
+        val dir = File(cacheDir, "external_scripts").apply { mkdirs() }
+        val safeName = (packageName.ifBlank { "script" }).replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val file = File(dir, "$safeName.js")
+        try {
+            file.writeText(editor.text.toString(), Charsets.UTF_8)
+            externalEditFile = file
+            externalEditLastModified = file.lastModified()
+
+            val uri = FileProvider.getUriForFile(this, "${applicationContext.packageName}.fileprovider", file)
+            val editIntent = Intent(Intent.ACTION_EDIT).apply {
+                setDataAndType(uri, "text/plain")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(editIntent, "Edit with...")
+            externalEditorLauncher.launch(chooser)
+        } catch (e: Exception) {
+            Toast.makeText(this, "No external editor found", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun syncExternalEdit() {
+        val file = externalEditFile ?: return
+        if (!file.exists()) return
+        val modified = file.lastModified()
+        if (modified <= externalEditLastModified) return
+        try {
+            val updated = file.readText(Charsets.UTF_8)
+            externalEditLastModified = modified
+            if (updated != editor.text.toString()) {
+                editor.setText(updated)
+                editor.setSelection(0, 0)
+                Toast.makeText(this, "Reloaded from external editor", Toast.LENGTH_SHORT).show()
+            }
+        } catch (e: Exception) {
+            Toast.makeText(this, "Could not read edited file", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -340,6 +417,8 @@ class ScriptEditorActivity : AppCompatActivity() {
     companion object {
         private val EXTRA_PACKAGE = package_()
         private val EXTRA_READONLY_FILE = readonly_file()
+        private const val STATE_EXTERNAL_FILE = "external_edit_file"
+        private const val STATE_EXTERNAL_MODIFIED = "external_edit_modified"
 
         fun intent(context: Context, packageName: String): Intent {
             return Intent(context, ScriptEditorActivity::class.java).putExtra(EXTRA_PACKAGE, packageName)
