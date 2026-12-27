@@ -3,7 +3,7 @@
 // author: littlemagehero
 // description: Unlocks Pro features via dynamic signature-based hooks (legacy 3.6.x and 3.7.x+ paths).
 // modified-at: 24/12/2026 18:56
-// version: 1
+// version: 2
 // tested-on: 3.6.9 (306091)
 
 Java.perform(function () {

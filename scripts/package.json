@@ -11,5 +11,8 @@
   },
   "devDependencies": {
     "frida-compile": "^19.1.0"
+  },
+  "allowScripts": {
+    "frida@17.24.3": true
   }
 }
