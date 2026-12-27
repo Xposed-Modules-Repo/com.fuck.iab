@@ -31,6 +31,7 @@ When contributing a script, please include the following metadata at the top of 
 // author: Your name.
 // description: A brief description of what the script does.
 // modified-at: 26/10/2026 1:10
+// tested-on: 1.2.3
 // version: 1
 ```
 
