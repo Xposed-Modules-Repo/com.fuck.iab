@@ -11,4 +11,16 @@
         android:icon="@drawable/ic_delete"
         android:title="Delete"
         app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/action_select_all"
+        android:title="Select all"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_copy"
+        android:title="Copy"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_paste"
+        android:title="Paste"
+        app:showAsAction="never" />
 </menu>

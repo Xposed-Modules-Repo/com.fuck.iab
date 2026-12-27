@@ -1,5 +1,7 @@
 package fg
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
@@ -112,6 +114,8 @@ class ScriptEditorActivity : AppCompatActivity() {
         editor.setTypefaceText(
             ResourcesCompat.getFont(this, R.font.droid_sans_mono) ?: Typeface.MONOSPACE
         )
+        editor.isLineNumberEnabled = true
+        editor.setPinLineNumber(true)
         // a published script is view-only: scroll and copy, never type into it
         editor.editable = !readOnly
 
@@ -133,15 +137,15 @@ class ScriptEditorActivity : AppCompatActivity() {
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        // no delete for a script the user does not own
-        if (readOnly) return false
         menuInflater.inflate(R.menu.menu_editor, menu)
         return true
     }
 
     override fun onPrepareOptionsMenu(menu: Menu): Boolean {
         val connected = service != null
-        menu.findItem(R.id.action_revert)?.isVisible = connected
+        menu.findItem(R.id.action_import)?.isVisible = !readOnly
+        menu.findItem(R.id.action_revert)?.isVisible = !readOnly && connected
+        menu.findItem(R.id.action_paste)?.isVisible = !readOnly
         return super.onPrepareOptionsMenu(menu)
     }
 
@@ -157,7 +161,62 @@ class ScriptEditorActivity : AppCompatActivity() {
                 true
             }
 
+            R.id.action_select_all -> {
+                editor.selectAll()
+                true
+            }
+
+            R.id.action_copy -> {
+                copySelection()
+                true
+            }
+
+            R.id.action_paste -> {
+                pasteAtCursor()
+                true
+            }
+
             else -> super.onOptionsItemSelected(item)
+        }
+    }
+
+    private fun copySelection() {
+        val cursor = editor.cursor
+        if (!cursor.isSelected) {
+            Toast.makeText(this, "Nothing selected", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val selected = editor.text.subContent(
+            cursor.leftLine, cursor.leftColumn,
+            cursor.rightLine, cursor.rightColumn
+        ).toString()
+        val clipboard = getSystemService(ClipboardManager::class.java) ?: return
+        clipboard.setPrimaryClip(ClipData.newPlainText("script", selected))
+        Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun pasteAtCursor() {
+        if (readOnly) return
+        val clipboard = getSystemService(ClipboardManager::class.java) ?: return
+        val clip = clipboard.primaryClip
+        if (clip == null || clip.itemCount == 0) {
+            Toast.makeText(this, "Clipboard is empty", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val text = clip.getItemAt(0).coerceToText(this)?.toString().orEmpty()
+        if (text.isEmpty()) {
+            Toast.makeText(this, "Clipboard is empty", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val cursor = editor.cursor
+        if (cursor.isSelected) {
+            editor.text.replace(
+                cursor.leftLine, cursor.leftColumn,
+                cursor.rightLine, cursor.rightColumn,
+                text
+            )
+        } else {
+            editor.text.insert(cursor.leftLine, cursor.leftColumn, text)
         }
     }
 
