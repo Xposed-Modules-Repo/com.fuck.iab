@@ -442,7 +442,17 @@ class ScriptsFragment : Fragment() {
         modifiedRow.isVisible = details.modifiedAt.isNotEmpty()
         view.findViewById<TextView>(R.id.detailModified).text = details.modifiedAt
 
-        view.findViewById<TextView>(R.id.detailVersion).text = details.version.toString()
+        // scripts without a `// tested-on:`/`// tested:` tag carry no version to show
+        val testedRow = view.findViewById<View>(R.id.detailTestedRow)
+        testedRow.isVisible = details.testedVersion != null
+        view.findViewById<TextView>(R.id.detailTested).text =
+            details.testedVersion.orEmpty() // ScriptStore.versionLabel(details.testedVersion.orEmpty(), details.testedCode)
+
+        // the target app may not be installed, then there is no installed version to show
+        val installedRow = view.findViewById<View>(R.id.detailInstalledRow)
+        val installed = ScriptStore.installedVersion(requireContext(), details.packageName)
+        installedRow.isVisible = installed != null
+        view.findViewById<TextView>(R.id.detailInstalled).text = installed.orEmpty()
 
         view.findViewById<TextView>(R.id.detailDescription).text = details.description
 

@@ -25,7 +25,11 @@ internal data class ScriptMeta(
     val version: Int? = null,
     val optIn: Boolean = false,
     val size: Int = 0,
-    val modified: Long = 0L
+    val modified: Long = 0L,
+    /** The `// tested-on:`/`// tested:` app version, `null` when the script carries none. */
+    val testedVersion: String? = null,
+    /** The app version code inside the tested tag, `0` when the tag omits it. */
+    val testedCode: Int = 0
 )
 
 /**
@@ -37,14 +41,14 @@ internal data class ScriptMeta(
 internal object ScriptDatabase {
 
     private const val DB_NAME = "script_meta.db"
-    private const val DB_VERSION = 1
+    private const val DB_VERSION = 2
 
     private const val TABLE = "script_meta"
     private const val SYNC = "sync"
 
     private val COLUMNS = arrayOf(
         "file", "origin", "author", "name", "url", "summary", "description",
-        "version", "opt_in", "size", "modified"
+        "version", "opt_in", "size", "modified", "tested_version", "tested_code"
     )
 
     private var helper: Helper? = null
@@ -55,7 +59,8 @@ internal object ScriptDatabase {
                 "CREATE TABLE $TABLE (origin TEXT NOT NULL, file TEXT NOT NULL, author TEXT, " +
                         "name TEXT, url TEXT, summary TEXT, description TEXT, version INTEGER, " +
                         "opt_in INTEGER NOT NULL DEFAULT 0, size INTEGER NOT NULL DEFAULT 0, " +
-                        "modified INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (origin, file))"
+                        "modified INTEGER NOT NULL DEFAULT 0, tested_version TEXT, " +
+                        "tested_code INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (origin, file))"
             )
             db.execSQL("CREATE TABLE $SYNC (key TEXT PRIMARY KEY, value TEXT)")
         }
@@ -202,7 +207,9 @@ internal object ScriptDatabase {
         version = cursor.int("version"),
         optIn = cursor.int("opt_in") == 1,
         size = cursor.int("size") ?: 0,
-        modified = cursor.long("modified") ?: 0L
+        modified = cursor.long("modified") ?: 0L,
+        testedVersion = cursor.string("tested_version"),
+        testedCode = cursor.int("tested_code") ?: 0
     )
 
     private fun values(meta: ScriptMeta) = ContentValues().apply {
@@ -217,6 +224,8 @@ internal object ScriptDatabase {
         put("opt_in", if (meta.optIn) 1 else 0)
         put("size", meta.size)
         put("modified", meta.modified)
+        put("tested_version", meta.testedVersion)
+        put("tested_code", meta.testedCode)
     }
 
     private fun Cursor.index(column: String): Int = getColumnIndexOrThrow(column)

@@ -7,6 +7,7 @@ import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.system.OsConstants
 import androidx.core.content.edit
+import androidx.core.content.pm.PackageInfoCompat
 import com.fuck.iab.ScriptType.BUNDLED
 import com.fuck.iab.ScriptType.GLOBAL_REMOTE
 import com.fuck.iab.ScriptType.OPT_IN
@@ -36,7 +37,11 @@ data class ScriptInfo(
     /** The `// description:` tag, `null` when the script carries none. */
     val description: String? = null,
     /** Last modification as an epoch millis in UTC, `0` when the script carries no `// modified-at:`. */
-    val modified: Long = 0L
+    val modified: Long = 0L,
+    /** The app version the script was tested on, `null` when the script carries no tested tag. */
+    val testedVersion: String? = null,
+    /** The app version code inside the tested tag, `0` when the tag omits it. */
+    val testedCode: Int = 0
 )
 
 data class ScriptDetails(
@@ -47,7 +52,11 @@ data class ScriptDetails(
     val description: String,
     val modifiedAt: String,
     val enabled: Boolean,
-    val size: Int
+    val size: Int,
+    /** The app version the script was tested on, `null` when the script carries no tested tag. */
+    val testedVersion: String?,
+    /** The app version code inside the tested tag, `0` when the tag omits it. */
+    val testedCode: Int
 )
 
 object RemoteFiles {
@@ -119,14 +128,19 @@ object ScriptStore {
     /** The `sync` row remembering which install the bundled rows were read from. */
     private const val APK_KEY = "bundled_apk"
 
-    /** Accepted `// modified-at:` shapes, all of them read as UTC. */
+    /** Accepted `// modified-at:` shapes, all of them read as UTC. A tag without a time reads as 0:0. */
     private val UTC_PATTERNS = arrayOf(
         "d/M/yyyy H:mm",
         "d/M/yyyy H:mm:ss",
         "d/M/yyyy H:m",
         "yyyy-MM-dd HH:mm",
-        "yyyy-MM-dd'T'HH:mm:ss'Z'"
+        "yyyy-MM-dd'T'HH:mm:ss'Z'",
+        "d/M/yyyy",
+        "yyyy-MM-dd"
     )
+
+    /** The `// tested-on:` value split into the version and the version code in parentheses. */
+    private val TESTED_PATTERN = Regex("^(\\S+)\\s*(?:\\((\\d+)\\))?$")
 
     /** Where a downloaded copy of `name` is stored in the Xposed file store. */
     fun remoteFile(name: String): String = rs_() + name + _js()
@@ -149,11 +163,12 @@ object ScriptStore {
         headerOf(script, opt_in())?.toBoolean()?.equals(true) == true
 
     /**
-     * Epoch millis of `// modified-at:`, read as UTC so the device timezone never takes part.
-     * `0` when the tag is missing or unreadable, which sorts the script to the bottom.
+     * Epoch millis of `// modified-at:` (or its `// modified:` alias), read as UTC so the device
+     * timezone never takes part. `0` when the tag is missing or unreadable, which sorts the
+     * script to the bottom.
      */
     fun modifiedOf(script: String): Long {
-        val raw = headerOf(script, modified_at()) ?: return 0L
+        val raw = headerOf(script, modified_at()) ?: headerOf(script, modified()) ?: return 0L
 
         for (pattern in UTC_PATTERNS) {
             try {
@@ -167,6 +182,18 @@ object ScriptStore {
             }
         }
         return 0L
+    }
+
+    /**
+     * The `// tested-on:` tag (or its `// tested:` alias) as the app version and version code it
+     * names, `null` when the script carries none. A tag without the `(code)` part reads as code 0.
+     */
+    fun testedOf(script: String): Pair<String, Int>? {
+        val raw = headerOf(script, tested_on()) ?: headerOf(script, tested()) ?: return null
+        val match = TESTED_PATTERN.find(raw) ?: return null
+        val version = match.groupValues[1]
+        val code = match.groupValues[2].toIntOrNull() ?: 0
+        return version to code
     }
 
     /** A modification time rendered the way the tag is written, always in UTC. */
@@ -246,7 +273,9 @@ object ScriptStore {
             version = version ?: 1,
             summary = summary,
             description = description,
-            modified = modified
+            modified = modified,
+            testedVersion = testedVersion,
+            testedCode = testedCode
         )
 
     /**
@@ -398,7 +427,9 @@ object ScriptStore {
         version = rawVersionOf(text),
         optIn = isOptIn(text),
         size = text.toByteArray(Charsets.UTF_8).size,
-        modified = modified
+        modified = modified,
+        testedVersion = testedOf(text)?.first,
+        testedCode = testedOf(text)?.second ?: 0
     )
 
     /** Rows written for an older APK no longer describe the files it ships now. */
@@ -440,8 +471,35 @@ object ScriptStore {
         description = info.description ?: info.summary.orEmpty(),
         modifiedAt = formatModified(info.modified),
         enabled = info.enabled,
-        size = info.size
+        size = info.size,
+        testedVersion = info.testedVersion,
+        testedCode = info.testedCode
     )
+
+    /** The version with its code in parentheses, or the version alone when the code is 0. */
+    fun versionLabel(version: String, code: Int): String =
+        if (code > 0) String.format(Locale.US, version_parens(), version, code) else version
+
+    /**
+     * The version the target app runs on, in the same shape as the tested tag: `1.6.0 (70)`.
+     * `null` when the package is not installed, which hides the row in the details sheet.
+     */
+    fun installedVersion(context: Context, packageName: String): String? {
+        return try {
+            val app = context.packageManager.getPackageInfo(packageName, 0)
+            val code = PackageInfoCompat.getLongVersionCode(app).toInt()
+            val name = app.versionName
+
+            when {
+                !name.isNullOrEmpty() -> name // versionLabel(name, code)
+                code > 0 -> code.toString()
+                else -> null
+            }
+        } catch (e: Exception) {
+            // package not installed (or not readable): no installed version to show
+            null
+        }
+    }
 
     fun userFile(packageName: String): String {
         return if (packageName == global()) user_script() + _js() else packageName + _js()

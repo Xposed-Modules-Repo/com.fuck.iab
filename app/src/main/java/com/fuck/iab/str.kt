@@ -2331,3 +2331,66 @@ fun httpsApiGithubComReposXposedModulesRepoComFuckIabReleasesLat8bfd61(): String
     }
     return sb.toString()
 }
+
+fun tested_on(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(181, 164, 178, 181, 164, 165, 236, 174, 175)
+    for (num in arr) {
+        sb.append((num.xor(193)).toChar())
+    }
+    return sb.toString()
+}
+
+fun tested(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(14, 31, 9, 14, 31, 30)
+    for (num in arr) {
+        sb.append((num.xor(122)).toChar())
+    }
+    return sb.toString()
+}
+
+fun modified(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(213, 215, 220, 209, 222, 209, 221, 220)
+    for (num in arr) {
+        sb.append((num.xor(184)).toChar())
+    }
+    return sb.toString()
+}
+
+fun tested_on_(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(13, 13, 2, 86, 71, 81, 86, 71, 70, 15, 77, 76, 24)
+    for (num in arr) {
+        sb.append((num.xor(34)).toChar())
+    }
+    return sb.toString()
+}
+
+fun tested_(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(76, 76, 67, 23, 6, 16, 23, 6, 7, 89)
+    for (num in arr) {
+        sb.append((num.xor(99)).toChar())
+    }
+    return sb.toString()
+}
+
+fun modified_(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(145, 145, 158, 211, 209, 218, 215, 216, 215, 219, 218, 132)
+    for (num in arr) {
+        sb.append((num.xor(190)).toChar())
+    }
+    return sb.toString()
+}
+
+fun version_parens(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(14, 88, 11, 3, 14, 79, 2)
+    for (num in arr) {
+        sb.append((num.xor(43)).toChar())
+    }
+    return sb.toString()
+}

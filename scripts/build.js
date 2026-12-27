@@ -64,7 +64,10 @@ function compile(packageName) {
     const authorLine = findLine("author")
     const descriptionLine = findLine("description")
     const addedInLine = findLine("added-in");
-    const modifiedAtLine = findLine("modified-at");
+    // `// modified:` is the short alias of `// modified-at:`, `// tested:` of `// tested-on:`;
+    // whichever the script writes is the one that must survive into the compiled file
+    const modifiedLine = findLine("modified-at") ?? findLine("modified");
+    const testedOnLine = findLine("tested-on") ?? findLine("tested");
     const versionLine = findLine("version");
     const summaryLine = findLine("summary");
 
@@ -76,7 +79,7 @@ function compile(packageName) {
     }
 
     const compiled = readFileSync(output, "utf8");
-    const headerLines = [nameLine, urlLine, authorLine, descriptionLine, addedInLine, modifiedAtLine, versionLine, summaryLine].filter(Boolean);
+    const headerLines = [nameLine, urlLine, authorLine, descriptionLine, addedInLine, modifiedLine, versionLine, summaryLine, testedOnLine].filter(Boolean);
     writeFileSync(output, `${headerLines.join("\n")}\n${compiled}`);
 
     console.log(`Built: assets/scripts/${packageName}.js`);
