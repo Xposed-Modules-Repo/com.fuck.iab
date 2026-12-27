@@ -78,12 +78,20 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
 
         viewPager = findViewById(R.id.viewPager)
         bottomNav = findViewById(R.id.bottomNav)
+        val bottomNavContainer = findViewById<com.google.android.material.card.MaterialCardView>(R.id.bottomNavContainer)
 
-        // The bar keeps its own background down to the navigation bar, using that height as
-        // padding for the labels instead of leaving an empty strip below the app.
-        ViewCompat.setOnApplyWindowInsetsListener(bottomNav) { view, insets ->
+        if (ThemeGroups.amoledEnabled(this)) {
+            bottomNavContainer.setCardBackgroundColor(android.graphics.Color.parseColor("#FF121212"))
+            bottomNavContainer.strokeColor = android.graphics.Color.parseColor("#2AFFFFFF")
+        }
+
+        // Lift the floating bar above the system navigation bar with a comfortable gap.
+        val baseBottomMargin = (16 * resources.displayMetrics.density).toInt()
+        ViewCompat.setOnApplyWindowInsetsListener(bottomNavContainer) { view, insets ->
             val bar = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom
-            view.setPadding(view.paddingLeft, view.paddingTop, view.paddingRight, bar)
+            val lp = view.layoutParams as android.view.ViewGroup.MarginLayoutParams
+            lp.bottomMargin = bar + baseBottomMargin
+            view.layoutParams = lp
             insets
         }
 
