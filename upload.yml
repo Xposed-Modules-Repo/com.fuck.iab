@@ -1,0 +1,45 @@
+name: Fetch Native Libs
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag"
+        required: true
+        default: "1.0"
+      asset_name:
+        description: "اسم الملف في الـ Release"
+        required: true
+        default: "libfrida-gumjs.a"
+
+jobs:
+  copy-libs:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download asset from Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+          ASSET: ${{ inputs.asset_name }}
+        run: |
+          mkdir -p /tmp/release_dl app/src/main/libs/arm64-v8a
+          gh release download "$TAG" --pattern "$ASSET" --dir /tmp/release_dl
+          cp -f "/tmp/release_dl/$ASSET" app/src/main/libs/arm64-v8a/
+
+      - name: Commit and push copied lib
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/libs/arm64-v8a
+          if git diff --staged --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "chore: copy ${{ inputs.asset_name }} from ${{ inputs.release_tag }}"
+            git push
+          fi
