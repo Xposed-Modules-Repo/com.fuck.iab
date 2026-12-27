@@ -6,6 +6,13 @@ android {
     namespace 'com.fuck.iab'
     compileSdk 37
 
+    def availableAbis = ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"].findAll { abi ->
+        file("src/main/libs/${abi}/libfrida-gumjs.a").exists()
+    }
+    if (availableAbis.isEmpty()) {
+        availableAbis = ["arm64-v8a"]
+    }
+
     defaultConfig {
         applicationId "com.fuck.iab"
         minSdk 26
@@ -41,8 +48,8 @@ android {
         abi {
             enable true
             reset()
-            include "arm64-v8a", "armeabi-v7a", "x86", "x86_64"
-            universalApk true
+            include(*availableAbis)
+            universalApk availableAbis.size() > 1
         }
     }
 
