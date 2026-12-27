@@ -34,9 +34,10 @@ jobs:
 
       - name: Commit and push copied lib
         run: |
+          ls -lh app/src/main/libs/arm64-v8a
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add app/src/main/libs/arm64-v8a
+          git add -f app/src/main/libs/arm64-v8a
           if git diff --staged --quiet; then
             echo "No changes to commit"
           else
