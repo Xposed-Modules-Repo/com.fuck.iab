@@ -340,9 +340,15 @@ class ScriptEditorActivity : AppCompatActivity() {
     companion object {
         private val EXTRA_PACKAGE = package_()
         private val EXTRA_READONLY_FILE = readonly_file()
+        private const val EXTRA_INITIAL_CONTENT = "initial_content"
 
-        fun intent(context: Context, packageName: String): Intent {
-            return Intent(context, ScriptEditorActivity::class.java).putExtra(EXTRA_PACKAGE, packageName)
+        fun intent(context: Context, packageName: String, initialContent: String? = null): Intent {
+            return Intent(context, ScriptEditorActivity::class.java).apply {
+                putExtra(EXTRA_PACKAGE, packageName)
+                if (initialContent != null) {
+                    putExtra(EXTRA_INITIAL_CONTENT, initialContent)
+                }
+            }
         }
 
         /** Opens a published `rs_*.js` script read-only: view, scroll and copy, never edit. */
