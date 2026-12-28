@@ -4,24 +4,23 @@ import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.fuck.iab.CouldNotReadTheLog1S
 import com.fuck.iab.Error__
-import com.fuck.iab.ReadingTheModuleLogNeedsRootTheAppRunsSuLogcatAndNoSuWasFoun944dea
 import com.fuck.iab.RootAccessWasDeniedAllowRootForFkiabInYourRootManagerThenRetd6a4d0
 import com.fuck.iab.ScriptInfo
 import com.fuck.iab.ScriptStore
 import com.fuck.iab.ScriptType
-import com.fuck.iab.TheLogStreamEndedWithoutAnyOutput
 import com.fuck.iab.__A_Z__
 import com.fuck.iab._c
 import com.fuck.iab._s_
-import com.fuck.iab.logcatBAllCLogcatVTagSFkiabVFridaV
+import com.fuck.iab.logcatClearAndStream
 import com.fuck.iab.logcat__v_tag__s_FKIAB_V_FRIDA_V
 import com.fuck.iab.newline
 import com.fuck.iab.se26549
 import com.fuck.iab.space
 import com.fuck.iab.su
 import io.github.libxposed.service.XposedService
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -77,94 +76,56 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearLogView() {
         clearLogs()
+        while (_logs.tryReceive().isSuccess) {
+        }
         _cleared.trySend(Unit)
     }
 
+    @Volatile
     private var logcatJob: Job? = null
 
-//    fun startLogcatStreaming() {
-//        if (logcatJob != null) {
-//            return
-//        }
-//
-//        logcatJob = viewModelScope.launch(Dispatchers.IO) {
-//            try {
-//                val process = Runtime.getRuntime().exec(
-//                    arrayOf(
-//                        su(),
-//                        _c(),
-//                        logcat__v_tag__s_FKIAB_V_FRIDA_V()
-//                    )
-//                )
-//                val reader = process.inputStream.bufferedReader()
-//                while (isActive) {
-//                    val line = reader.readLine() ?: break
-//
-//                    val index = line.indexOf(": ")
-//
-//                    val clean = if (index != -1) {
-//                        line.substring(0, index)
-//                            .replace(Regex(__A_Z__()), "")
-//                            .trim() +
-//                                _s_() +
-//                                line.substring(index + 2)
-//                    } else {
-//                        line
-//                    }
-//
-//                    withContext(Dispatchers.Main) {
-//                        addLog(clean + "\n")
-//                    }
-//                }
-//            } catch (e: Exception) {
-//                withContext(Dispatchers.Main) {
-//                    addLog("${Error__()}${e.message}\n")
-//                }
-//            }
-//        }
-//    }
+    @Volatile
+    private var logcatProcess: Process? = null
+
+    private fun stopLogcatStreaming() {
+        val process = logcatProcess
+        logcatProcess = null
+        logcatJob?.cancel()
+        logcatJob = null
+        process?.destroy()
+    }
 
     fun startLogcatStreaming(clearLogs: Boolean) {
-        if (logcatJob != null) {
+        if (logcatJob?.isActive == true) {
             return
         }
 
-        logcatJob = viewModelScope.launch(Dispatchers.IO) {
-            val process = try {
-                Runtime.getRuntime().exec(
+        val job = viewModelScope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+            val currentJob = coroutineContext[Job]
+            var process: Process? = null
+            try {
+                val cmd = if (clearLogs) {
+                    logcatClearAndStream()
+                } else {
+                    logcat__v_tag__s_FKIAB_V_FRIDA_V()
+                }
+                process = Runtime.getRuntime().exec(
                     arrayOf(
                         su(),
                         _c(),
-                        if (clearLogs) logcatBAllCLogcatVTagSFkiabVFridaV() else logcat__v_tag__s_FKIAB_V_FRIDA_V()
+                        cmd
                     )
                 )
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) { addLog(ReadingTheModuleLogNeedsRootTheAppRunsSuLogcatAndNoSuWasFoun944dea() + newline()) }
-                return@launch
-            }
-
-            try {
-                val reader = process.inputStream.bufferedReader()
-                var line = reader.readLine()
-
-                if (line == null) {
-                    val code = try {
-                        process.waitFor()
-                    } catch (e: Exception) {
-                        -1
-                    }
-
-                    withContext(Dispatchers.Main) {
-                        addLog(
-                            (if (code != 0) RootAccessWasDeniedAllowRootForFkiabInYourRootManagerThenRetd6a4d0()
-                            else TheLogStreamEndedWithoutAnyOutput()) + newline()
-                        )
-                    }
-
+                if (!isActive || logcatJob !== currentJob) {
+                    process.destroy()
                     return@launch
                 }
+                logcatProcess = process
 
-                while (isActive) {
+                val reader = process.inputStream.bufferedReader()
+                while (isActive && logcatJob === currentJob) {
+                    val line = reader.readLine() ?: break
+
                     val index = line.indexOf(se26549())
 
                     val clean = if (index != -1) {
@@ -178,22 +139,63 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
 
                     withContext(Dispatchers.Main) {
-                        addLog(clean + newline())
+                        if (isActive && logcatJob === currentJob) {
+                            addLog(clean + newline())
+                        }
                     }
-
-                    line = reader.readLine() ?: break
                 }
+
+                if (isActive && logcatJob === currentJob) {
+                    val stderr = try {
+                        process.errorStream.bufferedReader().readText().trim()
+                    } catch (_: Exception) {
+                        ""
+                    }
+                    val exitCode = try {
+                        process.waitFor()
+                    } catch (_: Exception) {
+                        0
+                    }
+                    if (stderr.isNotEmpty()) {
+                        withContext(Dispatchers.Main) {
+                            if (isActive && logcatJob === currentJob) {
+                                addLog("${Error__()}$stderr${newline()}")
+                            }
+                        }
+                    } else if (exitCode != 0) {
+                        withContext(Dispatchers.Main) {
+                            if (isActive && logcatJob === currentJob) {
+                                addLog(RootAccessWasDeniedAllowRootForFkiabInYourRootManagerThenRetd6a4d0() + newline())
+                            }
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    addLog(String.format(CouldNotReadTheLog1S(), e.message ?: e.javaClass.simpleName) + newline())
+                if (isActive && logcatJob === currentJob) {
+                    withContext(Dispatchers.Main) {
+                        if (isActive && logcatJob === currentJob) {
+                            addLog("${Error__()}${e.message}${newline()}")
+                        }
+                    }
+                }
+            } finally {
+                process?.destroy()
+                if (logcatProcess === process) {
+                    logcatProcess = null
+                }
+                if (logcatJob === currentJob) {
+                    logcatJob = null
                 }
             }
         }
+        logcatJob = job
+        job.start()
     }
 
     fun retryLogcatStreaming() {
-        logcatJob?.cancel()
-        logcatJob = null
+        stopLogcatStreaming()
         clearLogView()
         startLogcatStreaming(true)
     }
@@ -275,7 +277,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
-        logcatJob?.cancel()
+        stopLogcatStreaming()
         super.onCleared()
     }
 
