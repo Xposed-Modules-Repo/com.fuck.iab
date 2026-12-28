@@ -48,6 +48,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.textfield.TextInputEditText
 import io.github.libxposed.service.XposedService
+import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.widget.CodeEditor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -56,6 +57,8 @@ import kotlinx.coroutines.withContext
 class ScriptEditorActivity : AppCompatActivity() {
 
     private lateinit var editor: CodeEditor
+    private lateinit var undoButton: MaterialButton
+    private lateinit var redoButton: MaterialButton
     private var packageName: String = ""
     /** Set for global and opt-in scripts: shown, scrollable and copyable, but never editable. */
     private var readOnlyFile: String? = null
@@ -115,14 +118,37 @@ class ScriptEditorActivity : AppCompatActivity() {
         // a published script is view-only: scroll and copy, never type into it
         editor.editable = !readOnly
 
+        val actionRow = findViewById<View>(R.id.editorActionRow)
+        undoButton = findViewById(R.id.editorUndoButton)
+        redoButton = findViewById(R.id.editorRedoButton)
+
         findViewById<MaterialButton>(R.id.editorSaveButton).apply {
             if (readOnly) {
                 // the source is published by the repository, there is nothing to save back
-                isVisible = false
+                actionRow.isVisible = false
             } else {
                 isEnabled = service != null
                 setOnClickListener { save() }
             }
+        }
+
+        if (!readOnly) {
+            undoButton.setOnClickListener {
+                if (editor.canUndo()) {
+                    editor.undo()
+                    updateUndoRedoButtons()
+                }
+            }
+            redoButton.setOnClickListener {
+                if (editor.canRedo()) {
+                    editor.redo()
+                    updateUndoRedoButtons()
+                }
+            }
+            editor.subscribeAlways(ContentChangeEvent::class.java) {
+                runOnUiThread { updateUndoRedoButtons() }
+            }
+            updateUndoRedoButtons()
         }
 
         if (service == null) {
@@ -161,6 +187,16 @@ class ScriptEditorActivity : AppCompatActivity() {
         }
     }
 
+    private fun updateUndoRedoButtons() {
+        if (!::undoButton.isInitialized || !::redoButton.isInitialized) return
+        val canUndo = editor.canUndo()
+        val canRedo = editor.canRedo()
+        undoButton.isEnabled = canUndo
+        undoButton.alpha = if (canUndo) 1f else 0.45f
+        redoButton.isEnabled = canRedo
+        redoButton.alpha = if (canRedo) 1f else 0.45f
+    }
+
     private fun load() {
         val file = this@ScriptEditorActivity.readOnlyFile
 
@@ -184,6 +220,7 @@ class ScriptEditorActivity : AppCompatActivity() {
 
             editor.setText(content)
             editor.setSelection(0, 0)
+            updateUndoRedoButtons()
         }
     }
 
@@ -213,6 +250,7 @@ class ScriptEditorActivity : AppCompatActivity() {
 
             editor.setText(content)
             editor.setSelection(0, 0)
+            updateUndoRedoButtons()
         }
     }
 
@@ -313,6 +351,7 @@ class ScriptEditorActivity : AppCompatActivity() {
                         dialog.dismiss()
                         editor.setText(outcome.text)
                         editor.setSelection(0, 0)
+                        updateUndoRedoButtons()
                     }
 
                     is ScriptImport.Outcome.Failed ->
