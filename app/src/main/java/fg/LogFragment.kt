@@ -24,6 +24,18 @@ class LogFragment : Fragment() {
 //    lateinit var autoScrollSwitch: MaterialSwitch
 
     private val viewModel: MainViewModel by activityViewModels()
+    private val barClearanceListener: (Int) -> Unit = { clearance ->
+        if (::logcatScroll.isInitialized && isAdded) {
+            val lp = logcatScroll.layoutParams as? ViewGroup.MarginLayoutParams
+            if (lp != null) {
+                val desired = if (clearance > 0) clearance + (8 * resources.displayMetrics.density).toInt() else 0
+                if (lp.bottomMargin != desired) {
+                    lp.bottomMargin = desired
+                    logcatScroll.layoutParams = lp
+                }
+            }
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -37,6 +49,7 @@ class LogFragment : Fragment() {
         )
         logcatScroll = v.findViewById(R.id.logcatScroll)
         logcatView = v.findViewById(R.id.logcatView)
+        (activity as? MainActivity)?.addBottomBarClearanceListener(barClearanceListener)
 
 //        autoScrollSwitch = v.findViewById(R.id.autoScrollSwitch)
 //        autoScrollSwitch.isChecked = viewModel.autoScroll
@@ -77,6 +90,11 @@ class LogFragment : Fragment() {
                 logcatScroll.fullScroll(View.FOCUS_DOWN)
             }
         }
+    }
+
+    override fun onDestroyView() {
+        (activity as? MainActivity)?.removeBottomBarClearanceListener(barClearanceListener)
+        super.onDestroyView()
     }
 
     override fun onResume() {

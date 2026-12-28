@@ -119,6 +119,32 @@ class ScriptsFragment : Fragment() {
     private var query: String = ""
     private var filter: ScriptType? = null
     private var all: List<ScriptInfo> = emptyList()
+    private var newScriptFab: View? = null
+    private val barClearanceListener: (Int) -> Unit = { clearance ->
+        if (isAdded) {
+            val density = resources.displayMetrics.density
+            newScriptFab?.let { fab ->
+                val lp = fab.layoutParams as? ViewGroup.MarginLayoutParams
+                if (lp != null) {
+                    val gap = if (clearance > 0) (12 * density).toInt() else (16 * density).toInt()
+                    val desired = clearance + gap
+                    if (lp.bottomMargin != desired) {
+                        lp.bottomMargin = desired
+                        fab.layoutParams = lp
+                    }
+                }
+            }
+            if (::list.isInitialized) {
+                val fabClearance = (76 * density).toInt()
+                list.setPadding(
+                    list.paddingLeft,
+                    list.paddingTop,
+                    list.paddingRight,
+                    clearance + fabClearance
+                )
+            }
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -130,8 +156,11 @@ class ScriptsFragment : Fragment() {
         list = v.findViewById(R.id.scriptsList)
         val empty = v.findViewById<TextView>(R.id.scriptsEmpty)
         val newScript = v.findViewById<ExtendedFloatingActionButton>(R.id.newScriptButton)
+        newScriptFab = newScript
         search = v.findViewById(R.id.searchInput)
         val swipe = v.findViewById<SwipeRefreshLayout>(R.id.swipeRefresh)
+
+        (activity as? MainActivity)?.addBottomBarClearanceListener(barClearanceListener)
 
         adapter = ScriptAdapter(requireContext()) { script ->
             // only the scripts the user owns can be edited, the rest are read-only
@@ -203,6 +232,8 @@ class ScriptsFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        (activity as? MainActivity)?.removeBottomBarClearanceListener(barClearanceListener)
+        newScriptFab = null
         pickerDialog?.dismiss()
         pickerDialog = null
         sheet?.dismiss()
