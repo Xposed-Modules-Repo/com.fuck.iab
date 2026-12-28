@@ -133,15 +133,14 @@ class ScriptEditorActivity : AppCompatActivity() {
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        // no delete for a script the user does not own
-        if (readOnly) return false
         menuInflater.inflate(R.menu.menu_editor, menu)
         return true
     }
 
     override fun onPrepareOptionsMenu(menu: Menu): Boolean {
         val connected = service != null
-        menu.findItem(R.id.action_revert)?.isVisible = connected
+        menu.findItem(R.id.action_import)?.isVisible = !readOnly
+        menu.findItem(R.id.action_revert)?.isVisible = !readOnly && connected
         return super.onPrepareOptionsMenu(menu)
     }
 
@@ -154,6 +153,11 @@ class ScriptEditorActivity : AppCompatActivity() {
 
             R.id.action_revert -> {
                 confirmRemove()
+                true
+            }
+
+            R.id.action_select_all -> {
+                editor.selectAll()
                 true
             }
 
