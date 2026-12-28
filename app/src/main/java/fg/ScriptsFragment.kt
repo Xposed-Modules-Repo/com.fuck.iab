@@ -147,8 +147,10 @@ class ScriptsFragment : Fragment() {
 
         fun setSpeedDialExpanded(expanded: Boolean) {
             fabExpanded = expanded
+            newScript.animate().cancel()
             newScript.animate().rotation(if (expanded) 45f else 0f).setDuration(180).start()
             listOf(newScriptActionRow, importScriptRow).forEachIndexed { index, row ->
+                row.animate().cancel()
                 if (expanded) {
                     row.isVisible = true
                     row.animate()
@@ -163,7 +165,11 @@ class ScriptsFragment : Fragment() {
                         .translationY(16f)
                         .setStartDelay(0)
                         .setDuration(120)
-                        .withEndAction { row.isVisible = false }
+                        .withEndAction {
+                            if (!fabExpanded) {
+                                row.isVisible = false
+                            }
+                        }
                         .start()
                 }
             }
@@ -326,7 +332,8 @@ class ScriptsFragment : Fragment() {
     }
 
     private fun readImportedScript(uri: Uri) {
-        val resolver = requireContext().contentResolver
+        val context = requireContext()
+        val resolver = context.contentResolver
         val fileName = resolver.query(
             uri,
             arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
@@ -338,22 +345,31 @@ class ScriptsFragment : Fragment() {
         }.orEmpty()
 
         if (fileName.isNotEmpty() && !fileName.endsWith(".js", true) && !fileName.endsWith(".txt", true)) {
-            Toast.makeText(requireContext(), "Please select a .txt or .js file", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Please select a .txt or .js file", Toast.LENGTH_SHORT).show()
             return
         }
 
-        val text = try {
-            resolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-        } catch (e: Exception) {
-            null
-        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            val text = withContext(Dispatchers.IO) {
+                try {
+                    resolver.openInputStream(uri)
+                        ?.bufferedReader(Charsets.UTF_8)
+                        ?.use { it.readText() }
+                        ?.removePrefix("\uFEFF")
+                } catch (_: Exception) {
+                    null
+                }
+            }
 
-        if (text == null) {
-            Toast.makeText(requireContext(), "Could not read file", Toast.LENGTH_SHORT).show()
-            return
-        }
+            if (!isAdded) return@launch
 
-        pickPackage(importedCode = text)
+            if (text == null) {
+                Toast.makeText(requireContext(), "Could not read file", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+
+            pickPackage(importedCode = text)
+        }
     }
 
     /** Global and opt-in scripts open read-only: just their source, no editing. */

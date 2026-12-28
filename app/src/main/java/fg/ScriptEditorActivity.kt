@@ -18,6 +18,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
+import java.io.File
 import com.fuck.iab.AreYouSure
 import com.fuck.iab.Cancel
 import com.fuck.iab.CouldNotSaveTheScript
@@ -60,6 +61,7 @@ class ScriptEditorActivity : AppCompatActivity() {
     /** Set for global and opt-in scripts: shown, scrollable and copyable, but never editable. */
     private var readOnlyFile: String? = null
     private var service: XposedService? = null
+    private var importedContentLoaded = false
 
     private val readOnly: Boolean get() = readOnlyFile != null
 
@@ -85,6 +87,7 @@ class ScriptEditorActivity : AppCompatActivity() {
 
         readOnlyFile = intent.getStringExtra(EXTRA_READONLY_FILE)
         packageName = intent.getStringExtra(EXTRA_PACKAGE) ?: ""
+        importedContentLoaded = savedInstanceState?.getBoolean(STATE_IMPORTED_LOADED, false) ?: false
         service = MainApplication.getService()
 
         val toolbar = findViewById<MaterialToolbar>(R.id.editorToolbar)
@@ -161,11 +164,51 @@ class ScriptEditorActivity : AppCompatActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_IMPORTED_LOADED, importedContentLoaded)
+    }
+
+    private fun consumeInitialContent(): String? {
+        if (importedContentLoaded) return null
+
+        val direct = intent.getStringExtra(EXTRA_INITIAL_CONTENT)
+        if (direct != null) {
+            intent.removeExtra(EXTRA_INITIAL_CONTENT)
+            importedContentLoaded = true
+            return direct
+        }
+
+        val tempPath = intent.getStringExtra(EXTRA_INITIAL_CONTENT_FILE) ?: return null
+        intent.removeExtra(EXTRA_INITIAL_CONTENT_FILE)
+        importedContentLoaded = true
+
+        val file = File(tempPath)
+        return try {
+            if (file.exists()) file.readText(Charsets.UTF_8) else null
+        } catch (_: Exception) {
+            null
+        } finally {
+            try {
+                file.delete()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     private fun load() {
         val file = this@ScriptEditorActivity.readOnlyFile
 
         if (file != null) {
             loadReadOnly(file)
+            return
+        }
+
+        val imported = consumeInitialContent()
+        if (imported != null) {
+            editor.setText(imported)
+            editor.setSelection(0, 0)
+            invalidateOptionsMenu()
             return
         }
 
@@ -341,12 +384,27 @@ class ScriptEditorActivity : AppCompatActivity() {
         private val EXTRA_PACKAGE = package_()
         private val EXTRA_READONLY_FILE = readonly_file()
         private const val EXTRA_INITIAL_CONTENT = "initial_content"
+        private const val EXTRA_INITIAL_CONTENT_FILE = "initial_content_file"
+        private const val STATE_IMPORTED_LOADED = "imported_content_loaded"
+        private const val INLINE_EXTRA_LIMIT = 64_000
 
         fun intent(context: Context, packageName: String, initialContent: String? = null): Intent {
             return Intent(context, ScriptEditorActivity::class.java).apply {
                 putExtra(EXTRA_PACKAGE, packageName)
                 if (initialContent != null) {
-                    putExtra(EXTRA_INITIAL_CONTENT, initialContent)
+                    if (initialContent.length <= INLINE_EXTRA_LIMIT) {
+                        putExtra(EXTRA_INITIAL_CONTENT, initialContent)
+                    } else {
+                        // Avoid Binder TransactionTooLargeException for large imported scripts.
+                        try {
+                            val dir = File(context.cacheDir, "imported_scripts").apply { mkdirs() }
+                            val file = File.createTempFile("import_", ".js", dir)
+                            file.writeText(initialContent, Charsets.UTF_8)
+                            putExtra(EXTRA_INITIAL_CONTENT_FILE, file.absolutePath)
+                        } catch (_: Exception) {
+                            putExtra(EXTRA_INITIAL_CONTENT, initialContent)
+                        }
+                    }
                 }
             }
         }
