@@ -24,6 +24,19 @@ class LogFragment : Fragment() {
 //    lateinit var autoScrollSwitch: MaterialSwitch
 
     private val viewModel: MainViewModel by activityViewModels()
+    private var userScrolling = false
+    private var autoScrolling = false
+    private val barClearanceListener: (Int) -> Unit = { clearance ->
+        if (::logcatScroll.isInitialized && isAdded) {
+            val extra = (8 * resources.displayMetrics.density).toInt()
+            logcatScroll.setPadding(
+                logcatScroll.paddingLeft,
+                logcatScroll.paddingTop,
+                logcatScroll.paddingRight,
+                if (clearance > 0) clearance + extra else (6 * resources.displayMetrics.density).toInt()
+            )
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -37,6 +50,31 @@ class LogFragment : Fragment() {
         )
         logcatScroll = v.findViewById(R.id.logcatScroll)
         logcatView = v.findViewById(R.id.logcatView)
+        (activity as? MainActivity)?.addBottomBarClearanceListener(barClearanceListener)
+
+        logcatScroll.setOnTouchListener { _, event ->
+            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN ||
+                event.actionMasked == android.view.MotionEvent.ACTION_MOVE
+            ) {
+                userScrolling = true
+            }
+            false
+        }
+
+        logcatScroll.setOnScrollChangeListener { _, _, scrollY, _, oldScrollY ->
+            val main = activity as? MainActivity ?: return@setOnScrollChangeListener
+            if (scrollY <= 0) {
+                main.setBottomBarVisible(true)
+                return@setOnScrollChangeListener
+            }
+            if (!userScrolling || autoScrolling) return@setOnScrollChangeListener
+            val dy = scrollY - oldScrollY
+            if (dy > 4) {
+                main.setBottomBarVisible(false)
+            } else if (dy < -4) {
+                main.setBottomBarVisible(true)
+            }
+        }
 
 //        autoScrollSwitch = v.findViewById(R.id.autoScrollSwitch)
 //        autoScrollSwitch.isChecked = viewModel.autoScroll
@@ -74,9 +112,16 @@ class LogFragment : Fragment() {
     fun scrollToBottom() {
         if (viewModel.autoScroll) {
             logcatScroll.post {
+                autoScrolling = true
                 logcatScroll.fullScroll(View.FOCUS_DOWN)
+                logcatScroll.post { autoScrolling = false }
             }
         }
+    }
+
+    override fun onDestroyView() {
+        (activity as? MainActivity)?.removeBottomBarClearanceListener(barClearanceListener)
+        super.onDestroyView()
     }
 
     override fun onResume() {

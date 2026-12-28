@@ -90,6 +90,7 @@ import com.fuck.iab.user
 import com.fuck.iab.userScriptJs
 import com.fuck.iab.user_script
 import com.fuck.iab.www
+import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
@@ -119,6 +120,58 @@ class ScriptsFragment : Fragment() {
     private var query: String = ""
     private var filter: ScriptType? = null
     private var all: List<ScriptInfo> = emptyList()
+    private var newScriptFab: View? = null
+    private var scriptsAppBar: AppBarLayout? = null
+    private var appBarOffsetListener: AppBarLayout.OnOffsetChangedListener? = null
+    private var lastAppBarOffset: Int = 0
+    private val barClearanceListener: (Int) -> Unit = { clearance ->
+        if (isAdded) {
+            val density = resources.displayMetrics.density
+            val main = activity as? MainActivity
+            newScriptFab?.let { fab ->
+                val lp = fab.layoutParams as? ViewGroup.MarginLayoutParams
+                if (lp != null) {
+                    val gap = if (clearance > 0) (12 * density).toInt() else (16 * density).toInt()
+                    val desired = clearance + gap
+                    if (lp.bottomMargin != desired) {
+                        lp.bottomMargin = desired
+                        fab.layoutParams = lp
+                    }
+                }
+                if (main != null && !main.isBottomBarVisible()) {
+                    fab.translationY = main.floatingBarHideShiftPx().toFloat()
+                } else {
+                    fab.translationY = 0f
+                }
+            }
+            if (::list.isInitialized) {
+                val fabClearance = (76 * density).toInt()
+                list.setPadding(
+                    list.paddingLeft,
+                    list.paddingTop,
+                    list.paddingRight,
+                    clearance + fabClearance
+                )
+            }
+        }
+    }
+    private val barVisibilityListener: (Boolean) -> Unit = { visible ->
+        if (isAdded) {
+            newScriptFab?.let { fab ->
+                val main = activity as? MainActivity
+                val targetY = if (visible) 0f else (main?.floatingBarHideShiftPx() ?: 0).toFloat()
+                fab.animate().cancel()
+                fab.animate()
+                    .translationY(targetY)
+                    .setDuration(if (visible) 200L else 180L)
+                    .setInterpolator(
+                        if (visible) android.view.animation.DecelerateInterpolator()
+                        else android.view.animation.AccelerateInterpolator()
+                    )
+                    .start()
+            }
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -130,8 +183,34 @@ class ScriptsFragment : Fragment() {
         list = v.findViewById(R.id.scriptsList)
         val empty = v.findViewById<TextView>(R.id.scriptsEmpty)
         val newScript = v.findViewById<ExtendedFloatingActionButton>(R.id.newScriptButton)
+        newScriptFab = newScript
+        val appBar = v.findViewById<AppBarLayout>(R.id.scriptsAppBar)
+        scriptsAppBar = appBar
         search = v.findViewById(R.id.searchInput)
         val swipe = v.findViewById<SwipeRefreshLayout>(R.id.swipeRefresh)
+
+        val mainActivity = activity as? MainActivity
+        mainActivity?.addBottomBarClearanceListener(barClearanceListener)
+        mainActivity?.addBottomBarVisibilityListener(barVisibilityListener)
+
+        lastAppBarOffset = 0
+        val offsetListener = AppBarLayout.OnOffsetChangedListener { _, verticalOffset ->
+            swipe.isEnabled = verticalOffset == 0 || swipe.isRefreshing
+            val main = activity as? MainActivity
+            if (main != null) {
+                val delta = verticalOffset - lastAppBarOffset
+                if (verticalOffset == 0) {
+                    main.setBottomBarVisible(true)
+                } else if (delta < -4) {
+                    main.setBottomBarVisible(false)
+                } else if (delta > 4) {
+                    main.setBottomBarVisible(true)
+                }
+            }
+            lastAppBarOffset = verticalOffset
+        }
+        appBarOffsetListener = offsetListener
+        appBar.addOnOffsetChangedListener(offsetListener)
 
         adapter = ScriptAdapter(requireContext()) { script ->
             // only the scripts the user owns can be edited, the rest are read-only
@@ -145,6 +224,18 @@ class ScriptsFragment : Fragment() {
 
         list.layoutManager = LinearLayoutManager(requireContext())
         list.adapter = adapter
+        list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                val main = activity as? MainActivity ?: return
+                if (!recyclerView.canScrollVertically(-1)) {
+                    main.setBottomBarVisible(true)
+                } else if (dy > 4) {
+                    main.setBottomBarVisible(false)
+                } else if (dy < -4) {
+                    main.setBottomBarVisible(true)
+                }
+            }
+        })
 
         swipe.setOnRefreshListener { updateRemoteScripts(swipe) }
 
@@ -203,6 +294,13 @@ class ScriptsFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        val mainActivity = activity as? MainActivity
+        mainActivity?.removeBottomBarClearanceListener(barClearanceListener)
+        mainActivity?.removeBottomBarVisibilityListener(barVisibilityListener)
+        appBarOffsetListener?.let { scriptsAppBar?.removeOnOffsetChangedListener(it) }
+        appBarOffsetListener = null
+        scriptsAppBar = null
+        newScriptFab = null
         pickerDialog?.dismiss()
         pickerDialog = null
         sheet?.dismiss()
@@ -237,6 +335,10 @@ class ScriptsFragment : Fragment() {
             if (scrollToTopOnNextUpdate) {
                 scrollToTopOnNextUpdate = false
                 list.scrollToPosition(0)
+            }
+            if (!list.canScrollVertically(-1) && !list.canScrollVertically(1)) {
+                scriptsAppBar?.setExpanded(true, true)
+                (activity as? MainActivity)?.setBottomBarVisible(true)
             }
         }
 
