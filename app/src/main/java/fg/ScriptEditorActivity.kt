@@ -18,6 +18,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
+import java.io.File
 import com.fuck.iab.AreYouSure
 import com.fuck.iab.Cancel
 import com.fuck.iab.CouldNotSaveTheScript
@@ -42,6 +43,11 @@ import com.fuck.iab.summary
 import com.fuck.iab.userScriptJs
 import com.fuck.iab.user_script
 import com.fuck.iab._js
+import com.fuck.iab.import_
+import com.fuck.iab.importedContentLoaded
+import com.fuck.iab.importedScripts
+import com.fuck.iab.initialContent
+import com.fuck.iab.initialContentFile
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -60,6 +66,7 @@ class ScriptEditorActivity : AppCompatActivity() {
     /** Set for global and opt-in scripts: shown, scrollable and copyable, but never editable. */
     private var readOnlyFile: String? = null
     private var service: XposedService? = null
+    private var importedContentLoaded = false
 
     private val readOnly: Boolean get() = readOnlyFile != null
 
@@ -85,6 +92,7 @@ class ScriptEditorActivity : AppCompatActivity() {
 
         readOnlyFile = intent.getStringExtra(EXTRA_READONLY_FILE)
         packageName = intent.getStringExtra(EXTRA_PACKAGE) ?: ""
+        importedContentLoaded = savedInstanceState?.getBoolean(STATE_IMPORTED_LOADED, false) ?: false
         service = MainApplication.getService()
 
         val toolbar = findViewById<MaterialToolbar>(R.id.editorToolbar)
@@ -161,11 +169,51 @@ class ScriptEditorActivity : AppCompatActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_IMPORTED_LOADED, importedContentLoaded)
+    }
+
+    private fun consumeInitialContent(): String? {
+        if (importedContentLoaded) return null
+
+        val direct = intent.getStringExtra(EXTRA_INITIAL_CONTENT)
+        if (direct != null) {
+            intent.removeExtra(EXTRA_INITIAL_CONTENT)
+            importedContentLoaded = true
+            return direct
+        }
+
+        val tempPath = intent.getStringExtra(EXTRA_INITIAL_CONTENT_FILE) ?: return null
+        intent.removeExtra(EXTRA_INITIAL_CONTENT_FILE)
+        importedContentLoaded = true
+
+        val file = File(tempPath)
+        return try {
+            if (file.exists()) file.readText(Charsets.UTF_8) else null
+        } catch (_: Exception) {
+            null
+        } finally {
+            try {
+                file.delete()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     private fun load() {
         val file = this@ScriptEditorActivity.readOnlyFile
 
         if (file != null) {
             loadReadOnly(file)
+            return
+        }
+
+        val imported = consumeInitialContent()
+        if (imported != null) {
+            editor.setText(imported)
+            editor.setSelection(0, 0)
+            invalidateOptionsMenu()
             return
         }
 
@@ -340,9 +388,30 @@ class ScriptEditorActivity : AppCompatActivity() {
     companion object {
         private val EXTRA_PACKAGE = package_()
         private val EXTRA_READONLY_FILE = readonly_file()
+        private val EXTRA_INITIAL_CONTENT = initialContent()
+        private val EXTRA_INITIAL_CONTENT_FILE = initialContentFile()
+        private val STATE_IMPORTED_LOADED = importedContentLoaded()
+        private const val INLINE_EXTRA_LIMIT = 64_000
 
-        fun intent(context: Context, packageName: String): Intent {
-            return Intent(context, ScriptEditorActivity::class.java).putExtra(EXTRA_PACKAGE, packageName)
+        fun intent(context: Context, packageName: String, initialContent: String? = null): Intent {
+            return Intent(context, ScriptEditorActivity::class.java).apply {
+                putExtra(EXTRA_PACKAGE, packageName)
+                if (initialContent != null) {
+                    if (initialContent.length <= INLINE_EXTRA_LIMIT) {
+                        putExtra(EXTRA_INITIAL_CONTENT, initialContent)
+                    } else {
+                        // Avoid Binder TransactionTooLargeException for large imported scripts.
+                        try {
+                            val dir = File(context.cacheDir, importedScripts()).apply { mkdirs() }
+                            val file = File.createTempFile(import_(), _js(), dir)
+                            file.writeText(initialContent, Charsets.UTF_8)
+                            putExtra(EXTRA_INITIAL_CONTENT_FILE, file.absolutePath)
+                        } catch (_: Exception) {
+                            putExtra(EXTRA_INITIAL_CONTENT, initialContent)
+                        }
+                    }
+                }
+            }
         }
 
         /** Opens a published `rs_*.js` script read-only: view, scroll and copy, never edit. */
