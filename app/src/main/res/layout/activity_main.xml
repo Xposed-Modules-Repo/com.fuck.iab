@@ -44,8 +44,6 @@
                 android:layout_height="70dp"
                 android:background="@android:color/transparent"
                 app:elevation="0dp"
-                app:itemActiveIndicatorHeight="30dp"
-                app:itemActiveIndicatorWidth="56dp"
                 app:itemHorizontalTranslationEnabled="false"
                 app:itemIconSize="22dp"
                 app:itemPaddingBottom="8dp"
