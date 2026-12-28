@@ -84,12 +84,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     @Volatile
     private var logcatProcess: Process? = null
 
-    private val allowedTagRegex = Regex("^[VDIWEFA]/\\s*(FKIAB|FRIDA)(?:\\(\\s*\\d+\\))?:\\s")
-    private val anyTagRegex = Regex("^[VDIWEFA]/[^:]+:\\s")
+    private val allowedTags = setOf("FKIAB", "FRIDA")
+    // Matches `-v tag` / `-v brief`, including Android's space-padded tags (e.g. "E/FKIAB   : msg")
+    private val tagHeaderRegex = Regex("^[VDIWEFA]/\\s*([^(:]+?)\\s*(?:\\(\\s*\\d+\\))?\\s*:(?:\\s(.*)|$)")
+    // Fallback for devices whose logcat outputs `-v threadtime` despite `-v tag`
+    private val threadTimeHeaderRegex = Regex("^\\d{2}-\\d{2}\\s+\\d{2}:\\d{2}:\\d{2}\\.\\d+\\s+\\d+\\s+\\d+\\s+[VDIWEFA]\\s+([^:]+?)\\s*:(?:\\s(.*)|$)")
+
+    private fun parseTaggedLine(raw: String): Pair<String, String>? {
+        tagHeaderRegex.matchEntire(raw)?.let { m ->
+            return m.groupValues[1].trim() to m.groupValues[2]
+        }
+        threadTimeHeaderRegex.matchEntire(raw)?.let { m ->
+            return m.groupValues[1].trim() to m.groupValues[2]
+        }
+        return null
+    }
 
     fun startLogcatStreaming(clearLogs: Boolean) {
         if (logcatJob?.isActive == true) {
             return
+        }
+
+        val streamCmd = "exec ${logcat__v_tag__s_FKIAB_V_FRIDA_V()}"
+        val command = if (clearLogs) {
+            "(logcat -b all -c 2>/dev/null || logcat -c 2>/dev/null); $streamCmd"
+        } else {
+            streamCmd
         }
 
         logcatJob = viewModelScope.launch(Dispatchers.IO) {
@@ -98,7 +118,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     arrayOf(
                         su(),
                         _c(),
-                        if (clearLogs) logcatBAllCLogcatVTagSFkiabVFridaV() else logcat__v_tag__s_FKIAB_V_FRIDA_V()
+                        command
                     )
                 )
             } catch (e: Exception) {
@@ -133,7 +153,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 var duplicateCount = 0
 
                 while (isActive) {
-                    val raw = line
+                    val raw = line.trimEnd('\r')
 
                     if (raw.startsWith("--------- beginning of ")) {
                         line = reader.readLine() ?: break
@@ -142,47 +162,46 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
                     // Keep only FKIAB / FRIDA entries (and their continuation lines) even if
                     // a device's su/logcat ignores the -s filter flag.
-                    val isTaggedLine = anyTagRegex.containsMatchIn(raw)
-                    if (isTaggedLine) {
-                        inAllowedEntry = allowedTagRegex.containsMatchIn(raw)
+                    val parsed = parseTaggedLine(raw)
+                    val clean = if (parsed != null) {
+                        val (tag, message) = parsed
+                        inAllowedEntry = tag in allowedTags
                         if (!inAllowedEntry) {
                             line = reader.readLine() ?: break
                             continue
                         }
-                    } else if (!inAllowedEntry) {
-                        line = reader.readLine() ?: break
-                        continue
-                    }
-
-                    val index = raw.indexOf(se26549())
-
-                    val clean = if (index != -1) {
-                        raw.substring(0, index)
-                            .replace(Regex(__A_Z__()), "")
-                            .trim() +
-                                _s_() +
-                                raw.substring(index + 2)
+                        tag + _s_() + message
                     } else {
+                        if (!inAllowedEntry) {
+                            line = reader.readLine() ?: break
+                            continue
+                        }
                         raw
                     }
 
                     // Collapse consecutive identical lines so looping scripts cannot flood the view.
                     if (clean == lastCleanLine) {
                         duplicateCount++
-                        if (duplicateCount == 1) {
-                            withContext(Dispatchers.Main) {
-                                addLog("  (repeated...)" + newline())
-                            }
-                        }
                     } else {
+                        val prevRepeats = duplicateCount
                         lastCleanLine = clean
                         duplicateCount = 0
                         withContext(Dispatchers.Main) {
+                            if (prevRepeats > 0) {
+                                addLog("  (repeated x$prevRepeats)" + newline())
+                            }
                             addLog(clean + newline())
                         }
                     }
 
                     line = reader.readLine() ?: break
+                }
+
+                if (duplicateCount > 0) {
+                    val remaining = duplicateCount
+                    withContext(Dispatchers.Main) {
+                        addLog("  (repeated x$remaining)" + newline())
+                    }
                 }
             } catch (e: Exception) {
                 if (isActive) {
