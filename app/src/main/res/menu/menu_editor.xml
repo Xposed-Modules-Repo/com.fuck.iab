@@ -11,4 +11,8 @@
         android:icon="@drawable/ic_delete"
         android:title="Delete"
         app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/action_open_external"
+        android:title="Edit in external editor"
+        app:showAsAction="never" />
 </menu>
