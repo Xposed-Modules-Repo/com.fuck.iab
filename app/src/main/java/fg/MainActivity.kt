@@ -3,17 +3,21 @@ package fg
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.RelativeSizeSpan
+import android.util.TypedValue
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -38,6 +42,7 @@ import com.fuck.iab.space
 import com.fuck.iab.tgResolveDomainFkiab
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.google.android.material.card.MaterialCardView
 import io.github.libxposed.service.XposedService
 import kotlinx.coroutines.launch
 
@@ -46,7 +51,10 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
 
     private lateinit var viewPager: ViewPager2
     private lateinit var bottomNav: BottomNavigationView
+    private lateinit var bottomNavContainer: MaterialCardView
     private lateinit var toolbar: MaterialToolbar
+    private var navBarInsetBottom: Int = 0
+    private val barClearanceListeners = mutableListOf<(Int) -> Unit>()
 
     private val viewModel: MainViewModel by viewModels()
 
@@ -78,22 +86,29 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
 
         viewPager = findViewById(R.id.viewPager)
         bottomNav = findViewById(R.id.bottomNav)
-        val bottomNavContainer = findViewById<com.google.android.material.card.MaterialCardView>(R.id.bottomNavContainer)
+        bottomNavContainer = findViewById(R.id.bottomNavContainer)
 
-        if (ThemeGroups.amoledEnabled(this)) {
-            bottomNavContainer.setCardBackgroundColor(android.graphics.Color.parseColor("#FF121212"))
-            bottomNavContainer.strokeColor = android.graphics.Color.parseColor("#2AFFFFFF")
-        }
-
-        // Lift the floating bar above the system navigation bar with a comfortable gap.
-        val baseBottomMargin = (16 * resources.displayMetrics.density).toInt()
-        ViewCompat.setOnApplyWindowInsetsListener(bottomNavContainer) { view, insets ->
-            val bar = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom
-            val lp = view.layoutParams as android.view.ViewGroup.MarginLayoutParams
-            lp.bottomMargin = bar + baseBottomMargin
-            view.layoutParams = lp
+        // Intercept insets on BottomNavigationView itself so Material 3 does NOT silently add
+        // system-bar bottom padding inside the floating pill (which crushed/shifted icons upward).
+        ViewCompat.setOnApplyWindowInsetsListener(bottomNav) { _, insets ->
             insets
         }
+
+        ViewCompat.setOnApplyWindowInsetsListener(bottomNavContainer) { _, insets ->
+            val bar = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom
+            if (navBarInsetBottom != bar) {
+                navBarInsetBottom = bar
+                applyBottomBarStyle()
+            }
+            insets
+        }
+
+        bottomNavContainer.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            syncViewPagerBottomMargin()
+            notifyBottomBarClearance()
+        }
+
+        applyBottomBarStyle()
 
         viewPager.adapter = ScreensAdapter(this)
         viewPager.offscreenPageLimit = 2
@@ -121,6 +136,154 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
         // every entry looks for a newer release on GitHub
         if (savedInstanceState == null) {
             UpdateChecker.check(this)
+        }
+    }
+
+    private fun dp(value: Number): Int = (value.toFloat() * resources.displayMetrics.density).toInt()
+
+    private fun resolveColorAttr(attr: Int, fallback: Int): Int {
+        val tv = TypedValue()
+        return if (theme.resolveAttribute(attr, tv, true)) tv.data else fallback
+    }
+
+    /** Returns how many pixels of bottom overlay clearance floating mode needs above ViewPager bottom. */
+    fun currentBottomBarClearancePx(): Int {
+        val cfg = BottomBarPrefs.load(this)
+        if (!cfg.floating) return 0
+        val barHeight = if (bottomNavContainer.height > 0) bottomNavContainer.height else dp(cfg.heightDp)
+        return navBarInsetBottom + dp(cfg.bottomOffsetDp) + barHeight
+    }
+
+    fun addBottomBarClearanceListener(listener: (Int) -> Unit) {
+        if (!barClearanceListeners.contains(listener)) {
+            barClearanceListeners.add(listener)
+        }
+        listener(currentBottomBarClearancePx())
+    }
+
+    fun removeBottomBarClearanceListener(listener: (Int) -> Unit) {
+        barClearanceListeners.remove(listener)
+    }
+
+    private fun notifyBottomBarClearance() {
+        val clearance = currentBottomBarClearancePx()
+        barClearanceListeners.forEach { it(clearance) }
+    }
+
+    private fun syncViewPagerBottomMargin() {
+        val cfg = BottomBarPrefs.load(this)
+        val desired = if (cfg.floating) 0 else bottomNavContainer.height
+        val lp = viewPager.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+        if (lp.bottomMargin != desired) {
+            lp.bottomMargin = desired
+            viewPager.layoutParams = lp
+        }
+    }
+
+    /** Applies the saved bottom navigation bar mode and customization live without recreating. */
+    fun applyBottomBarStyle() {
+        if (!::bottomNavContainer.isInitialized || !::bottomNav.isInitialized) return
+        val cfg = BottomBarPrefs.load(this)
+        val amoled = ThemeGroups.amoledEnabled(this)
+
+        val baseSurface = if (amoled) {
+            Color.parseColor("#FF121212")
+        } else {
+            resolveColorAttr(com.google.android.material.R.attr.colorSurfaceContainerHigh, Color.parseColor("#FF25232A"))
+        }
+        val baseStroke = if (amoled) {
+            Color.parseColor("#2AFFFFFF")
+        } else {
+            resolveColorAttr(com.google.android.material.R.attr.colorOutlineVariant, Color.parseColor("#44FFFFFF"))
+        }
+
+        val containerLp = bottomNavContainer.layoutParams as ViewGroup.MarginLayoutParams
+        val navLp = bottomNav.layoutParams
+
+        bottomNav.isItemHorizontalTranslationEnabled = false
+        val menuView = bottomNav.getChildAt(0)
+
+        if (cfg.floating) {
+            val screenWidth = resources.displayMetrics.widthPixels
+            val targetWidth = (screenWidth * (cfg.widthPercent / 100f)).toInt()
+                .coerceAtMost((screenWidth - dp(8)).coerceAtLeast(dp(200)))
+
+            containerLp.width = if (cfg.widthPercent >= 100) {
+                ViewGroup.LayoutParams.MATCH_PARENT
+            } else {
+                targetWidth
+            }
+            containerLp.leftMargin = 0
+            containerLp.rightMargin = 0
+            containerLp.bottomMargin = navBarInsetBottom + dp(cfg.bottomOffsetDp)
+            bottomNavContainer.layoutParams = containerLp
+
+            bottomNavContainer.radius = dp(cfg.cornerRadiusDp).toFloat()
+            bottomNavContainer.strokeWidth = dp(cfg.strokeWidthDp)
+            bottomNavContainer.strokeColor = baseStroke
+            bottomNavContainer.cardElevation = dp(8).toFloat()
+            val alpha = (cfg.opacityPercent * 255 / 100).coerceIn(51, 255)
+            bottomNavContainer.setCardBackgroundColor(ColorUtils.setAlphaComponent(baseSurface, alpha))
+
+            val heightPx = dp(cfg.heightDp)
+            navLp.height = heightPx
+            bottomNav.layoutParams = navLp
+
+            val indicatorHeightDp = (cfg.heightDp * 0.42f).coerceIn(24f, 34f)
+            val indicatorWidthDp = (indicatorHeightDp * 1.9f).coerceIn(46f, 64f)
+            bottomNav.itemActiveIndicatorHeight = dp(indicatorHeightDp)
+            bottomNav.itemActiveIndicatorWidth = dp(indicatorWidthDp)
+
+            // Center indicator+label vertically within the custom bar height.
+            val verticalPaddingDp = ((cfg.heightDp - indicatorHeightDp - 18f) / 2f).coerceIn(4f, 20f)
+            bottomNav.itemPaddingTop = dp(verticalPaddingDp)
+            bottomNav.itemPaddingBottom = dp(verticalPaddingDp)
+
+            // Symmetric inner padding controls how close the items sit together inside the bar.
+            val maxSidePad = (targetWidth / 5).coerceAtLeast(0)
+            val sidePad = dp(cfg.itemSpacingDp).coerceAtMost(maxSidePad)
+            bottomNav.setPadding(sidePad, 0, sidePad, 0)
+
+            menuView?.let {
+                it.translationX = dp(cfg.iconOffsetXDp).toFloat()
+                it.translationY = dp(cfg.iconOffsetYDp).toFloat()
+            }
+        } else {
+            // Classic docked full-width bottom bar (pre-floating style).
+            containerLp.width = ViewGroup.LayoutParams.MATCH_PARENT
+            containerLp.leftMargin = 0
+            containerLp.rightMargin = 0
+            containerLp.bottomMargin = 0
+            bottomNavContainer.layoutParams = containerLp
+
+            bottomNavContainer.radius = 0f
+            bottomNavContainer.strokeWidth = 0
+            bottomNavContainer.cardElevation = 0f
+            val dockedSurface = if (amoled) {
+                Color.BLACK
+            } else {
+                resolveColorAttr(com.google.android.material.R.attr.colorSurfaceContainer, baseSurface)
+            }
+            bottomNavContainer.setCardBackgroundColor(dockedSurface)
+
+            navLp.height = ViewGroup.LayoutParams.WRAP_CONTENT
+            bottomNav.layoutParams = navLp
+
+            bottomNav.itemActiveIndicatorHeight = dp(32)
+            bottomNav.itemActiveIndicatorWidth = dp(64)
+            bottomNav.itemPaddingTop = dp(12)
+            bottomNav.itemPaddingBottom = dp(16)
+            bottomNav.setPadding(0, 0, 0, navBarInsetBottom)
+
+            menuView?.let {
+                it.translationX = 0f
+                it.translationY = 0f
+            }
+        }
+
+        bottomNavContainer.post {
+            syncViewPagerBottomMargin()
+            notifyBottomBarClearance()
         }
     }
 
