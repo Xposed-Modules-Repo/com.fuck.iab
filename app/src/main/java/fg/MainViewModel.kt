@@ -4,18 +4,13 @@ import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.fuck.iab.CouldNotReadTheLog1S
 import com.fuck.iab.Error__
-import com.fuck.iab.ReadingTheModuleLogNeedsRootTheAppRunsSuLogcatAndNoSuWasFoun944dea
-import com.fuck.iab.RootAccessWasDeniedAllowRootForFkiabInYourRootManagerThenRetd6a4d0
 import com.fuck.iab.ScriptInfo
 import com.fuck.iab.ScriptStore
 import com.fuck.iab.ScriptType
-import com.fuck.iab.TheLogStreamEndedWithoutAnyOutput
 import com.fuck.iab.__A_Z__
 import com.fuck.iab._c
 import com.fuck.iab._s_
-import com.fuck.iab.logcatBAllCLogcatVTagSFkiabVFridaV
 import com.fuck.iab.logcat__v_tag__s_FKIAB_V_FRIDA_V
 import com.fuck.iab.newline
 import com.fuck.iab.se26549
@@ -82,89 +77,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private var logcatJob: Job? = null
 
-//    fun startLogcatStreaming() {
-//        if (logcatJob != null) {
-//            return
-//        }
-//
-//        logcatJob = viewModelScope.launch(Dispatchers.IO) {
-//            try {
-//                val process = Runtime.getRuntime().exec(
-//                    arrayOf(
-//                        su(),
-//                        _c(),
-//                        logcat__v_tag__s_FKIAB_V_FRIDA_V()
-//                    )
-//                )
-//                val reader = process.inputStream.bufferedReader()
-//                while (isActive) {
-//                    val line = reader.readLine() ?: break
-//
-//                    val index = line.indexOf(": ")
-//
-//                    val clean = if (index != -1) {
-//                        line.substring(0, index)
-//                            .replace(Regex(__A_Z__()), "")
-//                            .trim() +
-//                                _s_() +
-//                                line.substring(index + 2)
-//                    } else {
-//                        line
-//                    }
-//
-//                    withContext(Dispatchers.Main) {
-//                        addLog(clean + "\n")
-//                    }
-//                }
-//            } catch (e: Exception) {
-//                withContext(Dispatchers.Main) {
-//                    addLog("${Error__()}${e.message}\n")
-//                }
-//            }
-//        }
-//    }
-
     fun startLogcatStreaming(clearLogs: Boolean) {
         if (logcatJob != null) {
             return
         }
 
         logcatJob = viewModelScope.launch(Dispatchers.IO) {
-            val process = try {
-                Runtime.getRuntime().exec(
+            try {
+                val process = Runtime.getRuntime().exec(
                     arrayOf(
                         su(),
                         _c(),
-                        if (clearLogs) logcatBAllCLogcatVTagSFkiabVFridaV() else logcat__v_tag__s_FKIAB_V_FRIDA_V()
+                        logcat__v_tag__s_FKIAB_V_FRIDA_V()
                     )
                 )
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) { addLog(ReadingTheModuleLogNeedsRootTheAppRunsSuLogcatAndNoSuWasFoun944dea() + newline()) }
-                return@launch
-            }
-
-            try {
                 val reader = process.inputStream.bufferedReader()
-                var line = reader.readLine()
-
-                if (line == null) {
-                    val code = try {
-                        process.waitFor()
-                    } catch (e: Exception) {
-                        -1
-                    }
-
-                    withContext(Dispatchers.Main) {
-                        addLog(
-                            (if (code != 0) RootAccessWasDeniedAllowRootForFkiabInYourRootManagerThenRetd6a4d0()
-                            else TheLogStreamEndedWithoutAnyOutput()) + newline()
-                        )
-                    }
-
-                    return@launch
-                }
-
                 while (isActive) {
+                    val line = reader.readLine() ?: break
+
                     val index = line.indexOf(se26549())
 
                     val clean = if (index != -1) {
@@ -180,12 +110,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     withContext(Dispatchers.Main) {
                         addLog(clean + newline())
                     }
-
-                    line = reader.readLine() ?: break
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
-                    addLog(String.format(CouldNotReadTheLog1S(), e.message ?: e.javaClass.simpleName) + newline())
+                    addLog("${Error__()}${e.message}${newline()}")
                 }
             }
         }
