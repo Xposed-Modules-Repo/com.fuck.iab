@@ -1,5 +1,12 @@
 package fg
 
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.SweepGradient
+import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.LayoutInflater
@@ -8,7 +15,9 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
@@ -18,9 +27,12 @@ import com.fuck.iab.R
 import com.fuck.iab.billing_hooks_enabled
 import com.fuck.iab.frida_gum_enabled
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.DynamicColors
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.Slider
+import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.launch
 
 // settings screen: the theme palette with dynamic color, and the two module toggles
@@ -70,13 +82,30 @@ class SettingsFragment : Fragment() {
 
             val label = item.findViewById<TextView>(R.id.themeLabel)
             label.text = group.name
-            item.findViewById<ImageView>(R.id.themeSwatch).setColorFilter(group.swatch)
+            val swatchView = item.findViewById<ImageView>(R.id.themeSwatch)
+            if (index == ThemeGroups.CUSTOM_INDEX) {
+                swatchView.clearColorFilter()
+                swatchView.setImageDrawable(
+                    ColorWheelSwatchDrawable(
+                        ThemeGroups.customColor(requireContext()),
+                        resources.displayMetrics.density
+                    )
+                )
+            } else {
+                swatchView.setColorFilter(group.swatch)
+            }
 
             val selected = index == current
             item.findViewById<View>(R.id.themeRing).isVisible = selected
             if (selected) label.setTextColor(accent)
 
-            item.setOnClickListener { selectTheme(index) }
+            item.setOnClickListener {
+                if (index == ThemeGroups.CUSTOM_INDEX) {
+                    showColorWheelDialog()
+                } else {
+                    selectTheme(index)
+                }
+            }
             themeRows.addView(item)
         }
 
@@ -305,5 +334,151 @@ class SettingsFragment : Fragment() {
         ThemeGroups.select(requireContext(), index)
         ThemeGroups.apply(requireActivity())
         requireActivity().recreate()
+    }
+
+    private fun showColorWheelDialog() {
+        val ctx = requireContext()
+        val view = layoutInflater.inflate(R.layout.dialog_color_wheel, null)
+        val wheel = view.findViewById<ColorWheelView>(R.id.colorWheelView)
+        val previewCard = view.findViewById<MaterialCardView>(R.id.colorPreviewCard)
+        val previewText = view.findViewById<TextView>(R.id.colorPreviewText)
+        val hexInput = view.findViewById<TextInputEditText>(R.id.colorHexInput)
+        val hueSlider = view.findViewById<Slider>(R.id.colorHueSlider)
+        val hueValue = view.findViewById<TextView>(R.id.colorHueValue)
+        val satSlider = view.findViewById<Slider>(R.id.colorSatSlider)
+        val satValue = view.findViewById<TextView>(R.id.colorSatValue)
+        val valSlider = view.findViewById<Slider>(R.id.colorValSlider)
+        val valValue = view.findViewById<TextView>(R.id.colorValValue)
+
+        var selectedColor = ThemeGroups.customColor(ctx)
+        var updating = false
+
+        fun updatePreviewAndControls(color: Int, fromHex: Boolean = false, fromWheel: Boolean = false, fromSliders: Boolean = false) {
+            selectedColor = color
+            updating = true
+            try {
+                previewCard.setCardBackgroundColor(color)
+                val isLight = ColorUtils.calculateLuminance(color) > 0.45
+                previewText.setTextColor(if (isLight) Color.BLACK else Color.WHITE)
+
+                if (!fromWheel) {
+                    wheel.setColor(color)
+                }
+                if (!fromSliders) {
+                    val h = wheel.getHue().toInt().coerceIn(0, 360)
+                    val s = (wheel.getSaturation() * 100f).toInt().coerceIn(0, 100)
+                    val v = (wheel.getBrightness() * 100f).toInt().coerceIn(0, 100)
+                    hueSlider.value = h.toFloat()
+                    hueValue.text = "${h}°"
+                    satSlider.value = s.toFloat()
+                    satValue.text = "${s}%"
+                    valSlider.value = v.toFloat()
+                    valValue.text = "${v}%"
+                }
+                if (!fromHex) {
+                    val hex = String.format("#%06X", 0xFFFFFF and color)
+                    if (hexInput.text?.toString() != hex) {
+                        hexInput.setText(hex)
+                        hexInput.setSelection(hex.length)
+                    }
+                }
+            } finally {
+                updating = false
+            }
+        }
+
+        wheel.setColor(selectedColor)
+        updatePreviewAndControls(selectedColor)
+
+        wheel.onColorChanged = { color ->
+            if (!updating) updatePreviewAndControls(color, fromWheel = true)
+        }
+
+        hueSlider.addOnChangeListener { _, value, fromUser ->
+            if (!fromUser || updating) return@addOnChangeListener
+            hueValue.text = "${value.toInt()}°"
+            wheel.setHue(value)
+            updatePreviewAndControls(wheel.currentColor(), fromWheel = true, fromSliders = true)
+        }
+
+        satSlider.addOnChangeListener { _, value, fromUser ->
+            if (!fromUser || updating) return@addOnChangeListener
+            satValue.text = "${value.toInt()}%"
+            wheel.setSaturation(value / 100f)
+            updatePreviewAndControls(wheel.currentColor(), fromWheel = true, fromSliders = true)
+        }
+
+        valSlider.addOnChangeListener { _, value, fromUser ->
+            if (!fromUser || updating) return@addOnChangeListener
+            valValue.text = "${value.toInt()}%"
+            wheel.setBrightness(value / 100f)
+            updatePreviewAndControls(wheel.currentColor(), fromWheel = true, fromSliders = true)
+        }
+
+        hexInput.doAfterTextChanged { editable ->
+            if (updating) return@doAfterTextChanged
+            val raw = editable?.toString()?.trim()?.removePrefix("#").orEmpty()
+            if (raw.length == 6) {
+                try {
+                    val parsed = Color.parseColor("#$raw")
+                    updatePreviewAndControls(parsed, fromHex = true)
+                } catch (_: IllegalArgumentException) {
+                }
+            }
+        }
+
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle("Custom color")
+            .setView(view)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Apply") { _, _ ->
+                ThemeGroups.setCustomColor(ctx, selectedColor)
+                ThemeGroups.apply(requireActivity())
+                requireActivity().recreate()
+            }
+            .show()
+    }
+
+    /** Circular rainbow border surrounding the active custom color swatch. */
+    private class ColorWheelSwatchDrawable(
+        private val centerColor: Int,
+        density: Float
+    ) : Drawable() {
+        private val ringWidth = 4.5f * density
+        private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = centerColor
+        }
+
+        override fun draw(canvas: Canvas) {
+            val b = bounds
+            val cx = b.exactCenterX()
+            val cy = b.exactCenterY()
+            val r = (minOf(b.width(), b.height()) / 2f).coerceAtLeast(1f)
+            ringPaint.shader = SweepGradient(
+                cx, cy,
+                intArrayOf(
+                    Color.RED, Color.MAGENTA, Color.BLUE,
+                    Color.CYAN, Color.GREEN, Color.YELLOW, Color.RED
+                ),
+                null
+            )
+            canvas.drawCircle(cx, cy, r, ringPaint)
+            canvas.drawCircle(cx, cy, (r - ringWidth).coerceAtLeast(1f), fillPaint)
+        }
+
+        override fun setAlpha(alpha: Int) {
+            ringPaint.alpha = alpha
+            fillPaint.alpha = alpha
+        }
+
+        override fun setColorFilter(colorFilter: ColorFilter?) {
+            ringPaint.colorFilter = colorFilter
+            fillPaint.colorFilter = colorFilter
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
     }
 }
