@@ -23,6 +23,9 @@ class LogFragment : Fragment() {
     lateinit var logcatView: TextView
 //    lateinit var autoScrollSwitch: MaterialSwitch
 
+    private var savedScrollY = 0
+    private var restoringScroll = false
+
     private val viewModel: MainViewModel by activityViewModels()
 
     override fun onCreateView(
@@ -38,11 +41,26 @@ class LogFragment : Fragment() {
         logcatScroll = v.findViewById(R.id.logcatScroll)
         logcatView = v.findViewById(R.id.logcatView)
 
+        if (savedInstanceState != null) {
+            savedScrollY = savedInstanceState.getInt(STATE_SCROLL_Y, 0)
+        }
+
 //        autoScrollSwitch = v.findViewById(R.id.autoScrollSwitch)
 //        autoScrollSwitch.isChecked = viewModel.autoScroll
 //        autoScrollSwitch.setOnCheckedChangeListener { _, checked ->
 //            viewModel.autoScroll = checked
 //        }
+
+        logcatScroll.setOnScrollChangeListener { _, _, scrollY, _, _ ->
+            if (!viewModel.autoScroll && !restoringScroll) {
+                savedScrollY = scrollY
+            }
+        }
+        logcatScroll.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop && viewModel.autoScroll) {
+                scrollToBottom()
+            }
+        }
 
         logcatView.text = viewModel.getLogs()
 
@@ -64,6 +82,7 @@ class LogFragment : Fragment() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.cleared.collect {
                     logcatView.text = ""
+                    savedScrollY = 0
                 }
             }
         }
@@ -72,22 +91,52 @@ class LogFragment : Fragment() {
     }
 
     fun scrollToBottom() {
-        if (viewModel.autoScroll) {
-            logcatScroll.post {
-                logcatScroll.fullScroll(View.FOCUS_DOWN)
-            }
+        if (!viewModel.autoScroll || !::logcatScroll.isInitialized) return
+        logcatScroll.post {
+            val child = logcatScroll.getChildAt(0) ?: return@post
+            val maxScroll = (child.bottom + logcatScroll.paddingBottom - logcatScroll.height)
+                .coerceAtLeast(0)
+            logcatScroll.scrollTo(0, maxScroll)
         }
+    }
+
+    override fun onPause() {
+        if (::logcatScroll.isInitialized && !viewModel.autoScroll && !restoringScroll) {
+            savedScrollY = logcatScroll.scrollY
+        }
+        super.onPause()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        if (::logcatScroll.isInitialized && !viewModel.autoScroll && !restoringScroll) {
+            savedScrollY = logcatScroll.scrollY
+        }
+        outState.putInt(STATE_SCROLL_Y, savedScrollY)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onResume() {
         super.onResume()
 
         if (::logcatScroll.isInitialized && ::logcatView.isInitialized) {
-            scrollToBottom()
+            if (viewModel.autoScroll) {
+                scrollToBottom()
+            } else {
+                val targetY = savedScrollY
+                restoringScroll = true
+                logcatScroll.post {
+                    logcatScroll.scrollTo(0, targetY)
+                    restoringScroll = false
+                }
+            }
         }
 
         // This page is a tab now, so the stream starts when it becomes visible rather than
         // when the app opens. The view model ignores a second start while one is running.
         viewModel.startLogcatStreaming(false)
+    }
+
+    companion object {
+        private const val STATE_SCROLL_Y = "logcat_scroll_y"
     }
 }
