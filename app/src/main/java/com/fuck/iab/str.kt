@@ -2646,3 +2646,84 @@ fun CouldNotReadFile(): String {
     }
     return sb.toString()
 }
+
+fun degreeSymbol(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(147)
+    for (num in arr) {
+        sb.append((num.xor(35)).toChar())
+    }
+    return sb.toString()
+}
+
+fun percentSymbol(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(224)
+    for (num in arr) {
+        sb.append((num.xor(197)).toChar())
+    }
+    return sb.toString()
+}
+
+fun hexColorFormat(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(12, 10, 31, 25, 119)
+    for (num in arr) {
+        sb.append((num.xor(47)).toChar())
+    }
+    return sb.toString()
+}
+
+fun hashSymbol(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(179)
+    for (num in arr) {
+        sb.append((num.xor(144)).toChar())
+    }
+    return sb.toString()
+}
+
+fun CustomColor(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(181, 131, 133, 130, 153, 155, 214, 149, 153, 154, 153, 132)
+    for (num in arr) {
+        sb.append((num.xor(246)).toChar())
+    }
+    return sb.toString()
+}
+
+fun Apply(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(86, 103, 103, 123, 110)
+    for (num in arr) {
+        sb.append((num.xor(23)).toChar())
+    }
+    return sb.toString()
+}
+
+fun customThemeColor(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(253, 235, 237, 234, 241, 243, 193, 234, 246, 251, 243, 251, 193, 253, 241, 242, 241, 236)
+    for (num in arr) {
+        sb.append((num.xor(158)).toChar())
+    }
+    return sb.toString()
+}
+
+fun Custom(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(208, 230, 224, 231, 252, 254)
+    for (num in arr) {
+        sb.append((num.xor(147)).toChar())
+    }
+    return sb.toString()
+}
+
+fun settings(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(134, 144, 129, 129, 156, 155, 146, 134)
+    for (num in arr) {
+        sb.append((num.xor(245)).toChar())
+    }
+    return sb.toString()
+}

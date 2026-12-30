@@ -1,5 +1,6 @@
 package fg
 
+import android.graphics.Color
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.LayoutInflater
@@ -8,7 +9,9 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.Lifecycle
@@ -17,8 +20,19 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.fuck.iab.R
 import com.fuck.iab.billing_hooks_enabled
 import com.fuck.iab.frida_gum_enabled
+import com.fuck.iab.Apply
+import com.fuck.iab.Cancel
+import com.fuck.iab.CustomColor
+import com.fuck.iab.degreeSymbol
+import com.fuck.iab.hashSymbol
+import com.fuck.iab.hexColorFormat
+import com.fuck.iab.percentSymbol
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.DynamicColors
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.slider.Slider
+import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.launch
 
 // settings screen: the theme palette with dynamic color, and the two module toggles
@@ -33,6 +47,19 @@ class SettingsFragment : Fragment() {
 
     /** Set while the toggles are bound from the view model state. */
     private var isBinding = false
+    private var settingsContent: View? = null
+    private val barClearanceListener: (Int) -> Unit = { clearance ->
+        val content = settingsContent
+        if (content != null && isAdded) {
+            val extra = (16 * resources.displayMetrics.density).toInt()
+            content.setPadding(
+                content.paddingLeft,
+                content.paddingTop,
+                content.paddingRight,
+                clearance + extra
+            )
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -40,6 +67,8 @@ class SettingsFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View {
         val v = inflater.inflate(R.layout.page_settings, container, false)
+        settingsContent = v.findViewById(R.id.settingsContent)
+        (activity as? MainActivity)?.addBottomBarClearanceListener(barClearanceListener)
 
         val themeRows = v.findViewById<LinearLayout>(R.id.themeRows)
         val current = ThemeGroups.current(requireContext())
@@ -48,18 +77,48 @@ class SettingsFragment : Fragment() {
         requireContext().theme.resolveAttribute(androidx.appcompat.R.attr.colorPrimary, tv, true)
         val accent = tv.data
 
+        requireContext().theme.resolveAttribute(
+            com.google.android.material.R.attr.colorOnSurfaceVariant,
+            tv,
+            true
+        )
+        val pickerIconColor = tv.data
+
         ThemeGroups.all.forEachIndexed { index, group ->
             val item = inflater.inflate(R.layout.item_theme, themeRows, false)
 
             val label = item.findViewById<TextView>(R.id.themeLabel)
             label.text = group.name
-            item.findViewById<ImageView>(R.id.themeSwatch).setColorFilter(group.swatch)
-
+            val swatchView = item.findViewById<ImageView>(R.id.themeSwatch)
             val selected = index == current
+            if (index == ThemeGroups.CUSTOM_INDEX) {
+                if (selected) {
+                    swatchView.background = null
+                    swatchView.setPadding(0, 0, 0, 0)
+                    swatchView.scaleType = ImageView.ScaleType.FIT_CENTER
+                    swatchView.setImageResource(R.drawable.theme_swatch)
+                    swatchView.setColorFilter(ThemeGroups.customColor(requireContext()))
+                } else {
+                    swatchView.background = null
+                    swatchView.setPadding(0, 0, 0, 0)
+                    swatchView.scaleType = ImageView.ScaleType.FIT_CENTER
+                    swatchView.setImageResource(R.drawable.ic_color_picker)
+                    swatchView.setColorFilter(pickerIconColor)
+                }
+            } else {
+                swatchView.setColorFilter(group.swatch)
+            }
+
             item.findViewById<View>(R.id.themeRing).isVisible = selected
             if (selected) label.setTextColor(accent)
 
-            item.setOnClickListener { selectTheme(index) }
+            item.setOnClickListener {
+                if (index == ThemeGroups.CUSTOM_INDEX) {
+                    showColorWheelDialog()
+                } else {
+                    selectTheme(index)
+                }
+            }
             themeRows.addView(item)
         }
 
@@ -117,6 +176,12 @@ class SettingsFragment : Fragment() {
         return v
     }
 
+    override fun onDestroyView() {
+        (activity as? MainActivity)?.removeBottomBarClearanceListener(barClearanceListener)
+        settingsContent = null
+        super.onDestroyView()
+    }
+
     private fun bindToggles() {
         isBinding = true
         try {
@@ -133,5 +198,108 @@ class SettingsFragment : Fragment() {
         ThemeGroups.select(requireContext(), index)
         ThemeGroups.apply(requireActivity())
         requireActivity().recreate()
+    }
+
+    private fun showColorWheelDialog() {
+        val ctx = requireContext()
+        val view = layoutInflater.inflate(R.layout.dialog_color_wheel, null)
+        val wheel = view.findViewById<ColorWheelView>(R.id.colorWheelView)
+        val previewCard = view.findViewById<MaterialCardView>(R.id.colorPreviewCard)
+        val previewText = view.findViewById<TextView>(R.id.colorPreviewText)
+        val hexInput = view.findViewById<TextInputEditText>(R.id.colorHexInput)
+        val hueSlider = view.findViewById<Slider>(R.id.colorHueSlider)
+        val hueValue = view.findViewById<TextView>(R.id.colorHueValue)
+        val satSlider = view.findViewById<Slider>(R.id.colorSatSlider)
+        val satValue = view.findViewById<TextView>(R.id.colorSatValue)
+        val valSlider = view.findViewById<Slider>(R.id.colorValSlider)
+        val valValue = view.findViewById<TextView>(R.id.colorValValue)
+
+        var selectedColor = ThemeGroups.customColor(ctx)
+        var updating = false
+
+        fun updatePreviewAndControls(color: Int, fromHex: Boolean = false, fromWheel: Boolean = false, fromSliders: Boolean = false) {
+            selectedColor = color
+            updating = true
+            try {
+                previewCard.setCardBackgroundColor(color)
+                val isLight = ColorUtils.calculateLuminance(color) > 0.45
+                previewText.setTextColor(if (isLight) Color.BLACK else Color.WHITE)
+
+                if (!fromWheel) {
+                    wheel.setColor(color)
+                }
+                if (!fromSliders) {
+                    val h = wheel.getHue().toInt().coerceIn(0, 360)
+                    val s = (wheel.getSaturation() * 100f).toInt().coerceIn(0, 100)
+                    val v = (wheel.getBrightness() * 100f).toInt().coerceIn(0, 100)
+                    hueSlider.value = h.toFloat()
+                    hueValue.text = "${h}${degreeSymbol()}"
+                    satSlider.value = s.toFloat()
+                    satValue.text = "${s}${percentSymbol()}"
+                    valSlider.value = v.toFloat()
+                    valValue.text = "${v}${percentSymbol()}"
+                }
+                if (!fromHex) {
+                    val hex = String.format(hexColorFormat(), 0xFFFFFF and color)
+                    if (hexInput.text?.toString() != hex) {
+                        hexInput.setText(hex)
+                        hexInput.setSelection(hex.length)
+                    }
+                }
+            } finally {
+                updating = false
+            }
+        }
+
+        wheel.setColor(selectedColor)
+        updatePreviewAndControls(selectedColor)
+
+        wheel.onColorChanged = { color ->
+            if (!updating) updatePreviewAndControls(color, fromWheel = true)
+        }
+
+        hueSlider.addOnChangeListener { _, value, fromUser ->
+            if (!fromUser || updating) return@addOnChangeListener
+            hueValue.text = "${value.toInt()}${degreeSymbol()}"
+            wheel.setHue(value)
+            updatePreviewAndControls(wheel.currentColor(), fromWheel = true, fromSliders = true)
+        }
+
+        satSlider.addOnChangeListener { _, value, fromUser ->
+            if (!fromUser || updating) return@addOnChangeListener
+            satValue.text = "${value.toInt()}${percentSymbol()}"
+            wheel.setSaturation(value / 100f)
+            updatePreviewAndControls(wheel.currentColor(), fromWheel = true, fromSliders = true)
+        }
+
+        valSlider.addOnChangeListener { _, value, fromUser ->
+            if (!fromUser || updating) return@addOnChangeListener
+            valValue.text = "${value.toInt()}${percentSymbol()}"
+            wheel.setBrightness(value / 100f)
+            updatePreviewAndControls(wheel.currentColor(), fromWheel = true, fromSliders = true)
+        }
+
+        hexInput.doAfterTextChanged { editable ->
+            if (updating) return@doAfterTextChanged
+            val raw = editable?.toString()?.trim()?.removePrefix(hashSymbol()).orEmpty()
+            if (raw.length == 6) {
+                try {
+                    val parsed = Color.parseColor("${hashSymbol()}$raw")
+                    updatePreviewAndControls(parsed, fromHex = true)
+                } catch (_: IllegalArgumentException) {
+                }
+            }
+        }
+
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(CustomColor())
+            .setView(view)
+            .setNegativeButton(Cancel(), null)
+            .setPositiveButton(Apply()) { _, _ ->
+                ThemeGroups.setCustomColor(ctx, selectedColor)
+                ThemeGroups.apply(requireActivity())
+                requireActivity().recreate()
+            }
+            .show()
     }
 }

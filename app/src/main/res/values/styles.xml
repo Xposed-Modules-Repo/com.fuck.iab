@@ -66,6 +66,57 @@
         <item name="colorOnSecondaryContainer">#D4E8D0</item>
     </style>
 
+    <!-- Restores all non-accent Material 3 dark attributes overridden by PersonalizedColors
+         after applying a custom Color Wheel palette, so only the eight primary/secondary
+         accent colors change (matching the four preset theme groups). -->
+    <style name="ThemeOverlay.F.NeutralSurfaces" parent="">
+        <item name="colorPrimaryInverse">#6750A4</item>
+        <item name="android:colorBackground">#141218</item>
+        <item name="colorOnBackground">#E6E0E9</item>
+        <item name="colorSurface">#141218</item>
+        <item name="colorOnSurface">#E6E0E9</item>
+        <item name="colorSurfaceVariant">#49454F</item>
+        <item name="colorOnSurfaceVariant">#CAC4D0</item>
+        <item name="colorSurfaceDim">#141218</item>
+        <item name="colorSurfaceBright">#3B383E</item>
+        <item name="colorSurfaceContainerLowest">#0F0D13</item>
+        <item name="colorSurfaceContainerLow">#1D1B20</item>
+        <item name="colorSurfaceContainer">#211F26</item>
+        <item name="colorSurfaceContainerHigh">#2B2930</item>
+        <item name="colorSurfaceContainerHighest">#36343B</item>
+        <item name="colorSurfaceInverse">#E6E0E9</item>
+        <item name="colorOnSurfaceInverse">#322F35</item>
+        <item name="colorOutline">#938F99</item>
+        <item name="colorOutlineVariant">#49454F</item>
+        <item name="colorTertiary">#EFB8C8</item>
+        <item name="colorOnTertiary">#492532</item>
+        <item name="colorTertiaryContainer">#633B48</item>
+        <item name="colorOnTertiaryContainer">#FFD8E4</item>
+        <item name="colorError">#F2B8B5</item>
+        <item name="colorOnError">#601410</item>
+        <item name="colorErrorContainer">#8C1D18</item>
+        <item name="colorOnErrorContainer">#F9DEDC</item>
+        <item name="android:textColorPrimary">@color/neutral_dark_text_primary</item>
+        <item name="android:textColorPrimaryInverse">@color/neutral_light_text_primary</item>
+        <item name="android:textColorSecondary">@color/neutral_dark_text_secondary</item>
+        <item name="android:textColorSecondaryInverse">@color/neutral_light_text_secondary</item>
+        <item name="android:textColorTertiary">@color/neutral_dark_text_secondary</item>
+        <item name="android:textColorTertiaryInverse">@color/neutral_light_text_secondary</item>
+        <item name="android:textColorPrimaryDisableOnly">@color/neutral_dark_text_disable_only</item>
+        <item name="android:textColorPrimaryInverseDisableOnly">@color/neutral_light_text_disable_only</item>
+        <item name="android:textColorHint">@color/neutral_dark_hint</item>
+        <item name="android:textColorHintInverse">@color/neutral_light_hint</item>
+        <item name="android:textColorHighlight">@color/neutral_dark_highlighted_text</item>
+        <item name="android:textColorHighlightInverse">@color/neutral_light_highlighted_text</item>
+        <item name="android:textColorAlertDialogListItem">@color/neutral_dark_text_primary</item>
+        <item name="android:colorControlActivated">?attr/colorSecondary</item>
+        <item name="android:colorControlNormal">@color/neutral_dark_text_secondary</item>
+        <item name="android:colorControlHighlight">#33FFFFFF</item>
+        <item name="colorControlActivated">?attr/colorSecondary</item>
+        <item name="colorControlNormal">@color/neutral_dark_text_secondary</item>
+        <item name="colorControlHighlight">#33FFFFFF</item>
+    </style>
+
     <!-- The AMOLED true-black surfaces, applied on top of the theme the same way DynamicColors
          layers its own overlay, so the black also wins over the wallpaper colors. The group
          palettes stay untouched; only the surface family goes black, and with it the elevation
