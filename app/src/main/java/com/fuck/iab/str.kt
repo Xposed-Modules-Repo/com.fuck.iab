@@ -2529,3 +2529,120 @@ fun externalEditModified(): String {
     }
     return sb.toString()
 }
+
+fun initialContent(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(200, 207, 200, 213, 200, 192, 205, 254, 194, 206, 207, 213, 196, 207, 213)
+    for (num in arr) {
+        sb.append((num.xor(161)).toChar())
+    }
+    return sb.toString()
+}
+
+fun initialContentFile(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(55, 48, 55, 42, 55, 63, 50, 1, 61, 49, 48, 42, 59, 48, 42, 1, 56, 55, 50, 59)
+    for (num in arr) {
+        sb.append((num.xor(94)).toChar())
+    }
+    return sb.toString()
+}
+
+fun importedContentLoaded(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(126, 122, 103, 120, 101, 99, 114, 115, 72, 116, 120, 121, 99, 114, 121, 99, 72, 123, 120, 118, 115, 114, 115)
+    for (num in arr) {
+        sb.append((num.xor(23)).toChar())
+    }
+    return sb.toString()
+}
+
+fun importedScripts(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(173, 169, 180, 171, 182, 176, 161, 160, 155, 183, 167, 182, 173, 180, 176, 183)
+    for (num in arr) {
+        sb.append((num.xor(196)).toChar())
+    }
+    return sb.toString()
+}
+
+fun import_(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(158, 154, 135, 152, 133, 131, 168)
+    for (num in arr) {
+        sb.append((num.xor(247)).toChar())
+    }
+    return sb.toString()
+}
+
+fun textJavascript(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(27, 10, 23, 27, 64, 5, 14, 25, 14, 28, 12, 29, 6, 31, 27)
+    for (num in arr) {
+        sb.append((num.xor(111)).toChar())
+    }
+    return sb.toString()
+}
+
+fun applicationJavascript(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(173, 188, 188, 160, 165, 175, 173, 184, 165, 163, 162, 227, 166, 173, 186, 173, 191, 175, 190, 165, 188, 184)
+    for (num in arr) {
+        sb.append((num.xor(204)).toChar())
+    }
+    return sb.toString()
+}
+
+fun applicationXJavascript(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(152, 137, 137, 149, 144, 154, 152, 141, 144, 150, 151, 214, 129, 212, 147, 152, 143, 152, 138, 154, 139, 144, 137, 141)
+    for (num in arr) {
+        sb.append((num.xor(249)).toChar())
+    }
+    return sb.toString()
+}
+
+fun anyMimeType(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(36, 33, 36)
+    for (num in arr) {
+        sb.append((num.xor(14)).toChar())
+    }
+    return sb.toString()
+}
+
+fun _txt(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(253, 167, 171, 167)
+    for (num in arr) {
+        sb.append((num.xor(211)).toChar())
+    }
+    return sb.toString()
+}
+
+fun PleaseSelectATxtOrJsFile(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(223, 227, 234, 238, 252, 234, 175, 252, 234, 227, 234, 236, 251, 175, 238, 175, 161, 251, 247, 251, 175, 224, 253, 175, 161, 229, 252, 175, 233, 230, 227, 234)
+    for (num in arr) {
+        sb.append((num.xor(143)).toChar())
+    }
+    return sb.toString()
+}
+
+fun utf8Bom(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(65125)
+    for (num in arr) {
+        sb.append((num.xor(154)).toChar())
+    }
+    return sb.toString()
+}
+
+fun CouldNotReadFile(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(207, 227, 249, 224, 232, 172, 226, 227, 248, 172, 254, 233, 237, 232, 172, 234, 229, 224, 233)
+    for (num in arr) {
+        sb.append((num.xor(140)).toChar())
+    }
+    return sb.toString()
+}

@@ -53,6 +53,11 @@ import com.fuck.iab._fileprovider
 import com.fuck.iab.externalEditFile
 import com.fuck.iab.externalEditModified
 import com.fuck.iab.externalScripts
+import com.fuck.iab.import_
+import com.fuck.iab.importedContentLoaded
+import com.fuck.iab.importedScripts
+import com.fuck.iab.initialContent
+import com.fuck.iab.initialContentFile
 import com.fuck.iab.script
 import com.fuck.iab.textPlain
 import com.fuck.iab.underscore
@@ -78,6 +83,7 @@ class ScriptEditorActivity : AppCompatActivity() {
     /** Set for global and opt-in scripts: shown, scrollable and copyable, but never editable. */
     private var readOnlyFile: String? = null
     private var service: XposedService? = null
+    private var importedContentLoaded = false
 
     private val readOnly: Boolean get() = readOnlyFile != null
 
@@ -111,6 +117,7 @@ class ScriptEditorActivity : AppCompatActivity() {
 
         readOnlyFile = intent.getStringExtra(EXTRA_READONLY_FILE)
         packageName = intent.getStringExtra(EXTRA_PACKAGE) ?: ""
+        importedContentLoaded = savedInstanceState?.getBoolean(STATE_IMPORTED_LOADED, false) ?: false
         service = MainApplication.getService()
 
         savedInstanceState?.getString(STATE_EXTERNAL_FILE)?.let { path ->
@@ -242,12 +249,39 @@ class ScriptEditorActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_IMPORTED_LOADED, importedContentLoaded)
         externalEditFile?.let { file ->
             outState.putString(STATE_EXTERNAL_FILE, file.absolutePath)
             outState.putLong(STATE_EXTERNAL_MODIFIED, externalEditLastModified)
         }
     }
 
+    private fun consumeInitialContent(): String? {
+        if (importedContentLoaded) return null
+
+        val direct = intent.getStringExtra(EXTRA_INITIAL_CONTENT)
+        if (direct != null) {
+            intent.removeExtra(EXTRA_INITIAL_CONTENT)
+            importedContentLoaded = true
+            return direct
+        }
+
+        val tempPath = intent.getStringExtra(EXTRA_INITIAL_CONTENT_FILE) ?: return null
+        intent.removeExtra(EXTRA_INITIAL_CONTENT_FILE)
+        importedContentLoaded = true
+
+        val file = File(tempPath)
+        return try {
+            if (file.exists()) file.readText(Charsets.UTF_8) else null
+        } catch (_: Exception) {
+            null
+        } finally {
+            try {
+                file.delete()
+            } catch (_: Exception) {
+            }
+        }
+    }
 
     private fun updateUndoRedoButtons() {
         if (readOnly) return
@@ -495,6 +529,10 @@ class ScriptEditorActivity : AppCompatActivity() {
     companion object {
         private val EXTRA_PACKAGE = package_()
         private val EXTRA_READONLY_FILE = readonly_file()
+        private val EXTRA_INITIAL_CONTENT = initialContent()
+        private val EXTRA_INITIAL_CONTENT_FILE = initialContentFile()
+        private val STATE_IMPORTED_LOADED = importedContentLoaded()
+        private const val INLINE_EXTRA_LIMIT = 64_000
         private val STATE_EXTERNAL_FILE = externalEditFile()
         private val STATE_EXTERNAL_MODIFIED = externalEditModified()
 

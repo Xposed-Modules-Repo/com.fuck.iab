@@ -14,6 +14,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
@@ -90,11 +91,21 @@ import com.fuck.iab.user
 import com.fuck.iab.userScriptJs
 import com.fuck.iab.user_script
 import com.fuck.iab.www
+import com.fuck.iab.CouldNotReadFile
+import com.fuck.iab.PleaseSelectATxtOrJsFile
+import com.fuck.iab._js
+import com.fuck.iab._txt
+import com.fuck.iab.anyMimeType
+import com.fuck.iab.applicationJavascript
+import com.fuck.iab.applicationXJavascript
+import com.fuck.iab.textJavascript
+import com.fuck.iab.textPlain
+import com.fuck.iab.utf8Bom
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.Dispatchers
@@ -119,6 +130,40 @@ class ScriptsFragment : Fragment() {
     private var query: String = ""
     private var filter: ScriptType? = null
     private var all: List<ScriptInfo> = emptyList()
+    private var fabExpanded = false
+    private var fabVisible = true
+    private var fabSpeedDial: View? = null
+    private val barClearanceListener: (Int) -> Unit = { clearance ->
+        if (isAdded) {
+            val density = resources.displayMetrics.density
+            fabSpeedDial?.let { fab ->
+                val lp = fab.layoutParams as? android.view.ViewGroup.MarginLayoutParams
+                if (lp != null) {
+                    val gap = if (clearance > 0) (8 * density).toInt() else (12 * density).toInt()
+                    val desired = clearance + gap
+                    if (lp.bottomMargin != desired) {
+                        lp.bottomMargin = desired
+                        fab.layoutParams = lp
+                    }
+                }
+            }
+            if (::list.isInitialized) {
+                val fabClearance = (72 * density).toInt()
+                list.setPadding(
+                    list.paddingLeft,
+                    list.paddingTop,
+                    list.paddingRight,
+                    clearance + fabClearance
+                )
+            }
+        }
+    }
+
+    private val importScriptLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) return@registerForActivityResult
+            readImportedScript(uri)
+        }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -129,9 +174,88 @@ class ScriptsFragment : Fragment() {
 
         list = v.findViewById(R.id.scriptsList)
         val empty = v.findViewById<TextView>(R.id.scriptsEmpty)
-        val newScript = v.findViewById<ExtendedFloatingActionButton>(R.id.newScriptButton)
+        val newScript = v.findViewById<FloatingActionButton>(R.id.newScriptButton)
+        fabSpeedDial = v.findViewById(R.id.fabSpeedDial)
+        val newScriptActionRow = v.findViewById<View>(R.id.newScriptActionRow)
+        val newScriptActionFab = v.findViewById<FloatingActionButton>(R.id.newScriptActionFab)
+        val importScriptRow = v.findViewById<View>(R.id.importScriptRow)
+        val importScriptFab = v.findViewById<FloatingActionButton>(R.id.importScriptFab)
         search = v.findViewById(R.id.searchInput)
         val swipe = v.findViewById<SwipeRefreshLayout>(R.id.swipeRefresh)
+
+        (activity as? MainActivity)?.addBottomBarClearanceListener(barClearanceListener)
+
+        fun setSpeedDialExpanded(expanded: Boolean) {
+            fabExpanded = expanded
+            newScript.animate().cancel()
+            newScript.animate().rotation(if (expanded) 45f else 0f).setDuration(180).start()
+            listOf(newScriptActionRow, importScriptRow).forEachIndexed { index, row ->
+                row.animate().cancel()
+                if (expanded) {
+                    row.isVisible = true
+                    row.animate()
+                        .alpha(1f)
+                        .translationY(0f)
+                        .setStartDelay((index * 30).toLong())
+                        .setDuration(160)
+                        .start()
+                } else {
+                    row.animate()
+                        .alpha(0f)
+                        .translationY(16f)
+                        .setStartDelay(0)
+                        .setDuration(120)
+                        .withEndAction {
+                            if (!fabExpanded) {
+                                row.isVisible = false
+                            }
+                        }
+                        .start()
+                }
+            }
+        }
+
+        fun setFabVisible(visible: Boolean) {
+            val fab = fabSpeedDial ?: return
+            if (fabVisible == visible) return
+            fabVisible = visible
+            if (!visible && fabExpanded) {
+                setSpeedDialExpanded(false)
+            }
+            fab.animate().cancel()
+            if (visible) {
+                fab.visibility = View.VISIBLE
+                newScript.isClickable = true
+                fab.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(220L)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator())
+                    .start()
+            } else {
+                newScript.isClickable = false
+                val hideOffset = (newScript.height.takeIf { it > 0 }?.toFloat()
+                    ?: (56f * resources.displayMetrics.density)) +
+                    (24f * resources.displayMetrics.density)
+                fab.animate()
+                    .alpha(0f)
+                    .translationY(hideOffset)
+                    .scaleX(0.85f)
+                    .scaleY(0.85f)
+                    .setDuration(200L)
+                    .setInterpolator(android.view.animation.AccelerateInterpolator())
+                    .withEndAction {
+                        if (!fabVisible) {
+                            fab.visibility = View.INVISIBLE
+                        }
+                    }
+                    .start()
+            }
+        }
+
+        fabVisible = true
 
         adapter = ScriptAdapter(requireContext()) { script ->
             // only the scripts the user owns can be edited, the rest are read-only
@@ -145,10 +269,43 @@ class ScriptsFragment : Fragment() {
 
         list.layoutManager = LinearLayoutManager(requireContext())
         list.adapter = adapter
+        list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if (!recyclerView.canScrollVertically(-1)) {
+                    setFabVisible(true)
+                } else if (dy > 8) {
+                    setFabVisible(false)
+                } else if (dy < -8) {
+                    setFabVisible(true)
+                }
+            }
+        })
 
         swipe.setOnRefreshListener { updateRemoteScripts(swipe) }
 
-        newScript.setOnClickListener { pickPackage() }
+        newScript.setOnClickListener { setSpeedDialExpanded(!fabExpanded) }
+
+        val launchNewScript = View.OnClickListener {
+            setSpeedDialExpanded(false)
+            pickPackage()
+        }
+        newScriptActionFab.setOnClickListener(launchNewScript)
+        newScriptActionRow.setOnClickListener(launchNewScript)
+
+        val launchImportFile = View.OnClickListener {
+            setSpeedDialExpanded(false)
+            importScriptLauncher.launch(
+                arrayOf(
+                    textPlain(),
+                    textJavascript(),
+                    applicationJavascript(),
+                    applicationXJavascript(),
+                    anyMimeType()
+                )
+            )
+        }
+        importScriptFab.setOnClickListener(launchImportFile)
+        importScriptRow.setOnClickListener(launchImportFile)
 
         search.doAfterTextChanged {
             query = it?.toString().orEmpty()
@@ -181,6 +338,7 @@ class ScriptsFragment : Fragment() {
                 }
 
                 dismissSearch()
+                setFabVisible(true)
                 applyFilters(empty)
             }
 
@@ -203,6 +361,10 @@ class ScriptsFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        (activity as? MainActivity)?.removeBottomBarClearanceListener(barClearanceListener)
+        fabSpeedDial = null
+        fabExpanded = false
+        fabVisible = true
         pickerDialog?.dismiss()
         pickerDialog = null
         sheet?.dismiss()
@@ -262,8 +424,49 @@ class ScriptsFragment : Fragment() {
         }
     }
 
-    private fun openEditor(packageName: String) {
-        startActivity(ScriptEditorActivity.intent(requireContext(), packageName))
+    private fun openEditor(packageName: String, initialContent: String? = null) {
+        startActivity(ScriptEditorActivity.intent(requireContext(), packageName, initialContent))
+    }
+
+    private fun readImportedScript(uri: Uri) {
+        val context = requireContext()
+        val resolver = context.contentResolver
+        val fileName = resolver.query(
+            uri,
+            arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }.orEmpty()
+
+        if (fileName.isNotEmpty() && !fileName.endsWith(_js(), true) && !fileName.endsWith(_txt(), true)) {
+            Toast.makeText(context, PleaseSelectATxtOrJsFile(), Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            val text = withContext(Dispatchers.IO) {
+                try {
+                    resolver.openInputStream(uri)
+                        ?.bufferedReader(Charsets.UTF_8)
+                        ?.use { it.readText() }
+                        ?.removePrefix(utf8Bom())
+                } catch (_: Exception) {
+                    null
+                }
+            }
+
+            if (!isAdded) return@launch
+
+            if (text == null) {
+                Toast.makeText(requireContext(), CouldNotReadFile(), Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+
+            pickPackage(importedCode = text)
+        }
     }
 
     /** Global and opt-in scripts open read-only: just their source, no editing. */
@@ -470,7 +673,7 @@ class ScriptsFragment : Fragment() {
     // ---- new script picker -----------------------------------------------------
 
     /** Asks which app the new script is for, instead of making the user type a package name. */
-    private fun pickPackage() {
+    private fun pickPackage(importedCode: String? = null) {
         val view = layoutInflater.inflate(R.layout.dialog_new_script, null)
         val input = view.findViewById<TextInputEditText>(R.id.searchInput)
         val list = view.findViewById<RecyclerView>(R.id.choiceList)
@@ -479,10 +682,10 @@ class ScriptsFragment : Fragment() {
         val choices = ChoiceAdapter(requireContext()) { packageName ->
             if (packageName == user_script()) {
                 pickerDialog?.dismiss()
-                openEditor(user_script())
+                openEditor(user_script(), importedCode)
             } else {
                 pickerDialog?.dismiss()
-                openEditor(packageName)
+                openEditor(packageName, importedCode)
             }
         }
 
