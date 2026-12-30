@@ -2413,11 +2413,119 @@ fun NothingSelected(): String {
     return sb.toString()
 }
 
+fun script(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(10, 26, 11, 16, 9, 13)
+    for (num in arr) {
+        sb.append((num.xor(121)).toChar())
+    }
+    return sb.toString()
+}
+
 fun ClipboardIsEmpty(): String {
     val sb = StringBuilder()
     val arr = intArrayOf(221, 242, 247, 238, 252, 241, 255, 236, 250, 190, 247, 237, 190, 251, 243, 238, 234, 231)
     for (num in arr) {
         sb.append((num.xor(158)).toChar())
+    }
+    return sb.toString()
+}
+
+fun externalScripts(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(146, 143, 131, 146, 133, 153, 150, 155, 168, 132, 148, 133, 158, 135, 131, 132)
+    for (num in arr) {
+        sb.append((num.xor(247)).toChar())
+    }
+    return sb.toString()
+}
+
+fun unsafeFilenameRegex(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(230, 227, 252, 144, 231, 220, 144, 199, 141, 144, 132, 147, 226, 144, 224)
+    for (num in arr) {
+        sb.append((num.xor(189)).toChar())
+    }
+    return sb.toString()
+}
+
+fun underscore(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(233)
+    for (num in arr) {
+        sb.append((num.xor(182)).toChar())
+    }
+    return sb.toString()
+}
+
+fun _fileprovider(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(193, 137, 134, 131, 138, 159, 157, 128, 153, 134, 139, 138, 157)
+    for (num in arr) {
+        sb.append((num.xor(239)).toChar())
+    }
+    return sb.toString()
+}
+
+fun textPlain(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(102, 119, 106, 102, 61, 98, 126, 115, 123, 124)
+    for (num in arr) {
+        sb.append((num.xor(18)).toChar())
+    }
+    return sb.toString()
+}
+
+fun EditWith(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(98, 67, 78, 83, 7, 80, 78, 83, 79, 9, 9, 9)
+    for (num in arr) {
+        sb.append((num.xor(39)).toChar())
+    }
+    return sb.toString()
+}
+
+fun NoExternalEditorFound(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(182, 151, 216, 157, 128, 140, 157, 138, 150, 153, 148, 216, 157, 156, 145, 140, 151, 138, 216, 158, 151, 141, 150, 156)
+    for (num in arr) {
+        sb.append((num.xor(248)).toChar())
+    }
+    return sb.toString()
+}
+
+fun ReloadedFromExternalEditor(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(180, 131, 138, 137, 135, 130, 131, 130, 198, 128, 148, 137, 139, 198, 131, 158, 146, 131, 148, 136, 135, 138, 198, 131, 130, 143, 146, 137, 148)
+    for (num in arr) {
+        sb.append((num.xor(230)).toChar())
+    }
+    return sb.toString()
+}
+
+fun CouldNotReadEditedFile(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(63, 19, 9, 16, 24, 92, 18, 19, 8, 92, 14, 25, 29, 24, 92, 25, 24, 21, 8, 25, 24, 92, 26, 21, 16, 25)
+    for (num in arr) {
+        sb.append((num.xor(124)).toChar())
+    }
+    return sb.toString()
+}
+
+fun externalEditFile(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(79, 82, 94, 79, 88, 68, 75, 70, 117, 79, 78, 67, 94, 117, 76, 67, 70, 79)
+    for (num in arr) {
+        sb.append((num.xor(42)).toChar())
+    }
+    return sb.toString()
+}
+
+fun externalEditModified(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(176, 173, 161, 176, 167, 187, 180, 185, 138, 176, 177, 188, 161, 138, 184, 186, 177, 188, 179, 188, 176, 177)
+    for (num in arr) {
+        sb.append((num.xor(213)).toChar())
     }
     return sb.toString()
 }

@@ -25,4 +25,8 @@
         android:id="@+id/action_select_all"
         android:title="Select all"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/action_open_external"
+        android:title="Edit in external editor"
+        app:showAsAction="never" />
 </menu>

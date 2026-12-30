@@ -11,13 +11,16 @@ import android.view.MenuItem
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
+import java.io.File
 import com.fuck.iab.AreYouSure
 import com.fuck.iab.Cancel
 import com.fuck.iab.CouldNotSaveTheScript
@@ -42,6 +45,18 @@ import com.fuck.iab.summary
 import com.fuck.iab.userScriptJs
 import com.fuck.iab.user_script
 import com.fuck.iab._js
+import com.fuck.iab.CouldNotReadEditedFile
+import com.fuck.iab.EditWith
+import com.fuck.iab.NoExternalEditorFound
+import com.fuck.iab.ReloadedFromExternalEditor
+import com.fuck.iab._fileprovider
+import com.fuck.iab.externalEditFile
+import com.fuck.iab.externalEditModified
+import com.fuck.iab.externalScripts
+import com.fuck.iab.script
+import com.fuck.iab.textPlain
+import com.fuck.iab.underscore
+import com.fuck.iab.unsafeFilenameRegex
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -66,6 +81,14 @@ class ScriptEditorActivity : AppCompatActivity() {
 
     private val readOnly: Boolean get() = readOnlyFile != null
 
+    private var externalEditFile: File? = null
+    private var externalEditLastModified: Long = 0L
+
+    private val externalEditorLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            syncExternalEdit()
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ThemeGroups.apply(this)
@@ -89,6 +112,14 @@ class ScriptEditorActivity : AppCompatActivity() {
         readOnlyFile = intent.getStringExtra(EXTRA_READONLY_FILE)
         packageName = intent.getStringExtra(EXTRA_PACKAGE) ?: ""
         service = MainApplication.getService()
+
+        savedInstanceState?.getString(STATE_EXTERNAL_FILE)?.let { path ->
+            val file = File(path)
+            if (file.exists()) {
+                externalEditFile = file
+                externalEditLastModified = savedInstanceState.getLong(STATE_EXTERNAL_MODIFIED, 0L)
+            }
+        }
 
         val toolbar = findViewById<MaterialToolbar>(R.id.editorToolbar)
         setSupportActionBar(toolbar)
@@ -115,13 +146,18 @@ class ScriptEditorActivity : AppCompatActivity() {
         editor.setTypefaceText(
             ResourcesCompat.getFont(this, R.font.droid_sans_mono) ?: Typeface.MONOSPACE
         )
+        editor.isLineNumberEnabled = true
+        editor.setPinLineNumber(true)
+        editor.lineNumberMarginLeft = 2f * resources.displayMetrics.density
         // a published script is view-only: scroll and copy, never type into it
         editor.editable = !readOnly
+
+        val actionRow = findViewById<View>(R.id.editorActionRow)
 
         findViewById<MaterialButton>(R.id.editorSaveButton).apply {
             if (readOnly) {
                 // the source is published by the repository, there is nothing to save back
-                isVisible = false
+                actionRow.isVisible = false
             } else {
                 isEnabled = service != null
                 setOnClickListener { save() }
@@ -152,6 +188,7 @@ class ScriptEditorActivity : AppCompatActivity() {
         redoMenuItem = menu.findItem(R.id.action_redo)?.apply { isVisible = !readOnly }
         menu.findItem(R.id.action_import)?.isVisible = !readOnly
         menu.findItem(R.id.action_revert)?.isVisible = !readOnly && connected
+        menu.findItem(R.id.action_open_external)?.isVisible = !readOnly
         updateUndoRedoButtons()
         return super.onPrepareOptionsMenu(menu)
     }
@@ -189,9 +226,28 @@ class ScriptEditorActivity : AppCompatActivity() {
                 true
             }
 
+            R.id.action_open_external -> {
+                openInExternalEditor()
+                true
+            }
+
             else -> super.onOptionsItemSelected(item)
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        syncExternalEdit()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        externalEditFile?.let { file ->
+            outState.putString(STATE_EXTERNAL_FILE, file.absolutePath)
+            outState.putLong(STATE_EXTERNAL_MODIFIED, externalEditLastModified)
+        }
+    }
+
 
     private fun updateUndoRedoButtons() {
         if (readOnly) return
@@ -207,11 +263,61 @@ class ScriptEditorActivity : AppCompatActivity() {
         }
     }
 
+    private fun openInExternalEditor() {
+        if (readOnly) return
+        val dir = File(cacheDir, externalScripts()).apply { mkdirs() }
+        val safeName = (packageName.ifBlank { script() }).replace(Regex(unsafeFilenameRegex()), underscore())
+        val file = File(dir, "$safeName${_js()}")
+        try {
+            file.writeText(editor.text.toString(), Charsets.UTF_8)
+            externalEditFile = file
+            externalEditLastModified = file.lastModified()
+
+            val uri = FileProvider.getUriForFile(this, "${applicationContext.packageName}${_fileprovider()}", file)
+            val editIntent = Intent(Intent.ACTION_EDIT).apply {
+                setDataAndType(uri, textPlain())
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(editIntent, EditWith())
+            externalEditorLauncher.launch(chooser)
+        } catch (e: Exception) {
+            Toast.makeText(this, NoExternalEditorFound(), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun syncExternalEdit() {
+        val file = externalEditFile ?: return
+        if (!file.exists()) return
+        val modified = file.lastModified()
+        if (modified <= externalEditLastModified) return
+        try {
+            val updated = file.readText(Charsets.UTF_8)
+            externalEditLastModified = modified
+            if (updated != editor.text.toString()) {
+                editor.setText(updated)
+                editor.setSelection(0, 0)
+                updateUndoRedoButtons()
+                Toast.makeText(this, ReloadedFromExternalEditor(), Toast.LENGTH_SHORT).show()
+            }
+        } catch (e: Exception) {
+            Toast.makeText(this, CouldNotReadEditedFile(), Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun load() {
         val file = this@ScriptEditorActivity.readOnlyFile
 
         if (file != null) {
             loadReadOnly(file)
+            return
+        }
+
+        val imported = consumeInitialContent()
+        if (imported != null) {
+            editor.setText(imported)
+            editor.setSelection(0, 0)
+            updateUndoRedoButtons()
+            invalidateOptionsMenu()
             return
         }
 
@@ -389,9 +495,28 @@ class ScriptEditorActivity : AppCompatActivity() {
     companion object {
         private val EXTRA_PACKAGE = package_()
         private val EXTRA_READONLY_FILE = readonly_file()
+        private val STATE_EXTERNAL_FILE = externalEditFile()
+        private val STATE_EXTERNAL_MODIFIED = externalEditModified()
 
-        fun intent(context: Context, packageName: String): Intent {
-            return Intent(context, ScriptEditorActivity::class.java).putExtra(EXTRA_PACKAGE, packageName)
+        fun intent(context: Context, packageName: String, initialContent: String? = null): Intent {
+            return Intent(context, ScriptEditorActivity::class.java).apply {
+                putExtra(EXTRA_PACKAGE, packageName)
+                if (initialContent != null) {
+                    if (initialContent.length <= INLINE_EXTRA_LIMIT) {
+                        putExtra(EXTRA_INITIAL_CONTENT, initialContent)
+                    } else {
+                        // Avoid Binder TransactionTooLargeException for large imported scripts.
+                        try {
+                            val dir = File(context.cacheDir, importedScripts()).apply { mkdirs() }
+                            val file = File.createTempFile(import_(), _js(), dir)
+                            file.writeText(initialContent, Charsets.UTF_8)
+                            putExtra(EXTRA_INITIAL_CONTENT_FILE, file.absolutePath)
+                        } catch (_: Exception) {
+                            putExtra(EXTRA_INITIAL_CONTENT, initialContent)
+                        }
+                    }
+                }
+            }
         }
 
         /** Opens a published `rs_*.js` script read-only: view, scroll and copy, never edit. */
