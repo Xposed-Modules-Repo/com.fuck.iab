@@ -2727,3 +2727,102 @@ fun settings(): String {
     }
     return sb.toString()
 }
+
+fun barFloating(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(208, 211, 192, 237, 212, 222, 221, 211, 198, 219, 220, 213)
+    for (num in arr) {
+        sb.append((num.xor(178)).toChar())
+    }
+    return sb.toString()
+}
+
+fun barWidthPercent(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(6, 5, 22, 59, 19, 13, 0, 16, 12, 59, 20, 1, 22, 7, 1, 10, 16)
+    for (num in arr) {
+        sb.append((num.xor(100)).toChar())
+    }
+    return sb.toString()
+}
+
+fun barHeightDp(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(190, 189, 174, 131, 180, 185, 181, 187, 180, 168, 131, 184, 172)
+    for (num in arr) {
+        sb.append((num.xor(220)).toChar())
+    }
+    return sb.toString()
+}
+
+fun barBottomOffsetDp(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(18, 17, 2, 47, 18, 31, 4, 4, 31, 29, 47, 31, 22, 22, 3, 21, 4, 47, 20, 0)
+    for (num in arr) {
+        sb.append((num.xor(112)).toChar())
+    }
+    return sb.toString()
+}
+
+fun barCornerRadiusDp(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(136, 139, 152, 181, 137, 133, 152, 132, 143, 152, 181, 152, 139, 142, 131, 159, 153, 181, 142, 154)
+    for (num in arr) {
+        sb.append((num.xor(234)).toChar())
+    }
+    return sb.toString()
+}
+
+fun barStrokeWidthDp(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(193, 194, 209, 252, 208, 215, 209, 204, 200, 198, 252, 212, 202, 199, 215, 203, 252, 199, 211)
+    for (num in arr) {
+        sb.append((num.xor(163)).toChar())
+    }
+    return sb.toString()
+}
+
+fun barOpacityPercent(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(27, 24, 11, 38, 22, 9, 24, 26, 16, 13, 0, 38, 9, 28, 11, 26, 28, 23, 13)
+    for (num in arr) {
+        sb.append((num.xor(121)).toChar())
+    }
+    return sb.toString()
+}
+
+fun barItemSpacingDp(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(205, 206, 221, 240, 198, 219, 202, 194, 240, 220, 223, 206, 204, 198, 193, 200, 240, 203, 223)
+    for (num in arr) {
+        sb.append((num.xor(175)).toChar())
+    }
+    return sb.toString()
+}
+
+fun barIconOffsetXDp(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(195, 192, 211, 254, 200, 194, 206, 207, 254, 206, 199, 199, 210, 196, 213, 254, 217, 254, 197, 209)
+    for (num in arr) {
+        sb.append((num.xor(161)).toChar())
+    }
+    return sb.toString()
+}
+
+fun barIconOffsetYDp(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(16, 19, 0, 45, 27, 17, 29, 28, 45, 29, 20, 20, 1, 23, 6, 45, 11, 45, 22, 2)
+    for (num in arr) {
+        sb.append((num.xor(114)).toChar())
+    }
+    return sb.toString()
+}
+
+fun dpUnit(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(125, 105)
+    for (num in arr) {
+        sb.append((num.xor(25)).toChar())
+    }
+    return sb.toString()
+}
