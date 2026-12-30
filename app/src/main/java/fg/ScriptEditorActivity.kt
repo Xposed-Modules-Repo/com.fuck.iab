@@ -112,6 +112,9 @@ class ScriptEditorActivity : AppCompatActivity() {
         editor.setTypefaceText(
             ResourcesCompat.getFont(this, R.font.droid_sans_mono) ?: Typeface.MONOSPACE
         )
+        editor.isLineNumberEnabled = true
+        editor.setPinLineNumber(true)
+        editor.lineNumberMarginLeft = 2f * resources.displayMetrics.density
         // a published script is view-only: scroll and copy, never type into it
         editor.editable = !readOnly
 
