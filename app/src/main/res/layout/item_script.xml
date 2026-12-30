@@ -70,4 +70,13 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp" />
 
+    <com.google.android.material.checkbox.MaterialCheckBox
+        android:id="@+id/scriptCheck"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:clickable="false"
+        android:focusable="false"
+        android:visibility="gone" />
+
 </LinearLayout>

@@ -263,6 +263,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setEnabledBatch(items: List<ScriptInfo>, enabled: Boolean, onDone: (Int) -> Unit = {}) {
+        val service = currentService ?: return
+        if (items.isEmpty()) return
+
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                ScriptStore.setEnabledBatch(service, items, enabled)
+            }
+            refresh()
+            onDone(items.size)
+        }
+    }
+
+    fun removeUserScripts(items: List<ScriptInfo>, onDone: (Int) -> Unit = {}) {
+        val service = currentService ?: return
+        val userPackages = items.filter { it.type == ScriptType.USER }.map { it.packageName }
+        if (userPackages.isEmpty()) return
+
+        val context = getApplication<Application>()
+        viewModelScope.launch {
+            val deleted = withContext(Dispatchers.IO) {
+                ScriptStore.removeUserScripts(context, service, userPackages)
+            }
+            refresh()
+            onDone(deleted)
+        }
+    }
+
     /** A Settings toggle, read from the remote preferences through the service. */
     fun toggleEnabled(key: String): Boolean = ScriptStore.toggleEnabled(currentService, key)
 

@@ -3,13 +3,20 @@ package fg
 import android.app.Dialog
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.util.TypedValue
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
@@ -104,6 +111,7 @@ import com.fuck.iab.utf8Bom
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -137,6 +145,16 @@ class ScriptsFragment : Fragment() {
     private var scriptsAppBar: AppBarLayout? = null
     private var appBarOffsetListener: AppBarLayout.OnOffsetChangedListener? = null
     private var lastAppBarOffset: Int = 0
+    private var currentVisible: List<ScriptInfo> = emptyList()
+    private var selectionMode: Boolean = false
+    private val selectedKeys = LinkedHashSet<String>()
+    private var selectionBar: View? = null
+    private var selectionCount: TextView? = null
+    private var selectionSelectAll: MaterialButton? = null
+    private var selectionEnableAll: MaterialButton? = null
+    private var selectionDisableAll: MaterialButton? = null
+    private var selectionDelete: MaterialButton? = null
+    private var backFromSelection: OnBackPressedCallback? = null
     private val barClearanceListener: (Int) -> Unit = { clearance ->
         if (isAdded) {
             val density = resources.displayMetrics.density
@@ -190,6 +208,49 @@ class ScriptsFragment : Fragment() {
         val swipe = v.findViewById<SwipeRefreshLayout>(R.id.swipeRefresh)
 
         (activity as? MainActivity)?.addBottomBarClearanceListener(barClearanceListener)
+
+        selectionBar = v.findViewById(R.id.selectionBar)
+        selectionCount = v.findViewById(R.id.selectionCount)
+        selectionSelectAll = v.findViewById(R.id.selectionSelectAll)
+        selectionEnableAll = v.findViewById(R.id.selectionEnableAll)
+        selectionDisableAll = v.findViewById(R.id.selectionDisableAll)
+        selectionDelete = v.findViewById(R.id.selectionDelete)
+
+        v.findViewById<ImageButton>(R.id.selectionClose).setOnClickListener {
+            exitSelectionMode()
+        }
+        selectionSelectAll?.setOnClickListener {
+            toggleSelectAllVisible()
+        }
+        selectionEnableAll?.setOnClickListener {
+            val selected = selectedScripts()
+            if (selected.isEmpty()) return@setOnClickListener
+            viewModel.setEnabledBatch(selected, true) { count ->
+                if (!isAdded) return@setEnabledBatch
+                val label = if (count == 1) "Enabled 1 script" else "Enabled $count scripts"
+                Toast.makeText(requireContext(), label, Toast.LENGTH_SHORT).show()
+                exitSelectionMode()
+            }
+        }
+        selectionDisableAll?.setOnClickListener {
+            val selected = selectedScripts()
+            if (selected.isEmpty()) return@setOnClickListener
+            viewModel.setEnabledBatch(selected, false) { count ->
+                if (!isAdded) return@setEnabledBatch
+                val label = if (count == 1) "Disabled 1 script" else "Disabled $count scripts"
+                Toast.makeText(requireContext(), label, Toast.LENGTH_SHORT).show()
+                exitSelectionMode()
+            }
+        }
+        selectionDelete?.setOnClickListener {
+            confirmDeleteSelected()
+        }
+
+        val backSelection = object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() = exitSelectionMode()
+        }
+        backFromSelection = backSelection
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, backSelection)
 
         fun setSpeedDialExpanded(expanded: Boolean) {
             fabExpanded = expanded
@@ -284,12 +345,17 @@ class ScriptsFragment : Fragment() {
         appBar.addOnOffsetChangedListener(offsetListener)
 
         adapter = ScriptAdapter(requireContext()) { script ->
-            // only the scripts the user owns can be edited, the rest are read-only
-            if (script.type == ScriptType.USER) {
+            if (selectionMode) {
+                toggleSelection(script)
+            } else if (script.type == ScriptType.USER) {
+                // only the scripts the user owns can be edited, the rest are read-only
                 openEditor(script.packageName)
             } else {
                 showDetails(script)
             }
+        }
+        adapter.onLongClick = { script ->
+            enterOrToggleSelection(script)
         }
         adapter.onEnabledChanged = { item, enabled -> viewModel.setEnabled(item, enabled) }
 
@@ -381,6 +447,7 @@ class ScriptsFragment : Fragment() {
             }
         }
 
+        updateSelectionBar()
         return v
     }
 
@@ -398,11 +465,123 @@ class ScriptsFragment : Fragment() {
         fabSpeedDial = null
         fabExpanded = false
         fabVisible = true
+        selectionBar = null
+        selectionCount = null
+        selectionSelectAll = null
+        selectionEnableAll = null
+        selectionDisableAll = null
+        selectionDelete = null
+        backFromSelection = null
         pickerDialog?.dismiss()
         pickerDialog = null
         sheet?.dismiss()
         sheet = null
         super.onDestroyView()
+    }
+
+    private fun selectedScripts(): List<ScriptInfo> =
+        all.filter { selectedKeys.contains(it.packageName) }
+
+    private fun enterOrToggleSelection(script: ScriptInfo) {
+        dismissSearch()
+        if (!selectionMode) {
+            selectionMode = true
+            selectedKeys.clear()
+            selectedKeys.add(script.packageName)
+            adapter.updateSelection(true, selectedKeys)
+            updateSelectionBar()
+        } else {
+            toggleSelection(script)
+        }
+    }
+
+    private fun toggleSelection(script: ScriptInfo) {
+        val key = script.packageName
+        if (!selectedKeys.remove(key)) {
+            selectedKeys.add(key)
+        }
+        if (selectedKeys.isEmpty()) {
+            exitSelectionMode()
+        } else {
+            adapter.updateSelection(true, selectedKeys, changedKey = key)
+            updateSelectionBar()
+        }
+    }
+
+    private fun toggleSelectAllVisible() {
+        if (!selectionMode) return
+        val visibleKeys = currentVisible.map { it.packageName }
+        if (visibleKeys.isEmpty()) return
+        val allVisibleSelected = visibleKeys.all { selectedKeys.contains(it) }
+        if (allVisibleSelected) {
+            selectedKeys.removeAll(visibleKeys.toSet())
+        } else {
+            selectedKeys.addAll(visibleKeys)
+        }
+        adapter.updateSelection(true, selectedKeys)
+        updateSelectionBar()
+    }
+
+    private fun exitSelectionMode() {
+        if (!selectionMode && selectedKeys.isEmpty()) return
+        selectionMode = false
+        selectedKeys.clear()
+        if (::adapter.isInitialized) {
+            adapter.updateSelection(false, emptySet())
+        }
+        updateSelectionBar()
+    }
+
+    private fun updateSelectionBar() {
+        val bar = selectionBar ?: return
+        bar.isVisible = selectionMode
+        backFromSelection?.isEnabled = selectionMode
+        if (!selectionMode) return
+
+        val selected = selectedScripts()
+        val count = selected.size
+        selectionCount?.text = "$count selected"
+
+        val hasSelection = count > 0
+        selectionEnableAll?.isEnabled = hasSelection
+        selectionDisableAll?.isEnabled = hasSelection
+
+        // Only user scripts can be deleted; hide Delete if any bundled/remote script is selected.
+        val canDelete = hasSelection && selected.all { it.type == ScriptType.USER }
+        selectionDelete?.isVisible = canDelete
+        selectionDelete?.isEnabled = canDelete
+
+        val allVisibleSelected = currentVisible.isNotEmpty() &&
+                currentVisible.all { selectedKeys.contains(it.packageName) }
+        selectionSelectAll?.text = if (allVisibleSelected) "Deselect all" else "Select all"
+        selectionSelectAll?.isEnabled = currentVisible.isNotEmpty()
+    }
+
+    private fun confirmDeleteSelected() {
+        val selected = selectedScripts()
+        if (selected.isEmpty() || !selected.all { it.type == ScriptType.USER }) return
+
+        val count = selected.size
+        val title = if (count == 1) "Delete script?" else "Delete $count scripts?"
+        val message = if (count == 1) {
+            "This user script will be permanently deleted."
+        } else {
+            "These $count user scripts will be permanently deleted."
+        }
+
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(title)
+            .setMessage(message)
+            .setNegativeButton(Cancel(), null)
+            .setPositiveButton("Delete") { _, _ ->
+                viewModel.removeUserScripts(selected) { deleted ->
+                    if (!isAdded) return@removeUserScripts
+                    val msg = if (deleted == 1) "Deleted 1 script" else "Deleted $deleted scripts"
+                    Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
+                    exitSelectionMode()
+                }
+            }
+            .show()
     }
 
     private fun applyFilters(empty: TextView) {
@@ -425,6 +604,18 @@ class ScriptsFragment : Fragment() {
                     script.summary?.contains(needle, true) == true
 
             matchesFilter && matchesQuery
+        }
+
+        currentVisible = visible
+        if (selectionMode) {
+            val validKeys = all.mapTo(HashSet()) { it.packageName }
+            if (selectedKeys.retainAll(validKeys)) {
+                adapter.updateSelection(selectedKeys.isNotEmpty(), selectedKeys)
+                if (selectedKeys.isEmpty()) {
+                    selectionMode = false
+                }
+            }
+            updateSelectionBar()
         }
 
         adapter.submitList(visible) {
@@ -835,6 +1026,51 @@ private class ScriptAdapter(
 ) : ListAdapter<ScriptInfo, ScriptAdapter.Holder>(DIFF) {
 
     var onEnabledChanged: ((ScriptInfo, Boolean) -> Unit)? = null
+    var onLongClick: ((ScriptInfo) -> Unit)? = null
+
+    private var selectionMode: Boolean = false
+    private var selectedKeys: Set<String> = emptySet()
+
+    private val selectedContainerColor: Int = resolveAttrColor(
+        com.google.android.material.R.attr.colorSecondaryContainer,
+        0x336750A4
+    )
+    private val rippleColor: Int = resolveAttrColor(
+        androidx.appcompat.R.attr.colorControlHighlight,
+        0x22FFFFFF
+    )
+    private val cornerRadiusPx: Float = 14f * context.resources.displayMetrics.density
+
+    private fun resolveAttrColor(attr: Int, fallback: Int): Int {
+        val tv = TypedValue()
+        return if (context.theme.resolveAttribute(attr, tv, true)) tv.data else fallback
+    }
+
+    private fun selectedBackground(): RippleDrawable {
+        val background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = cornerRadiusPx
+            setColor(selectedContainerColor)
+        }
+        val mask = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = cornerRadiusPx
+            setColor(Color.WHITE)
+        }
+        return RippleDrawable(ColorStateList.valueOf(rippleColor), background, mask)
+    }
+
+    fun updateSelection(active: Boolean, keys: Set<String>, changedKey: String? = null) {
+        val modeChanged = selectionMode != active
+        selectionMode = active
+        selectedKeys = keys.toSet()
+        if (modeChanged || changedKey == null) {
+            notifyDataSetChanged()
+        } else {
+            val idx = currentList.indexOfFirst { it.packageName == changedKey }
+            if (idx >= 0) notifyItemChanged(idx) else notifyDataSetChanged()
+        }
+    }
 
     class Holder(view: View) : RecyclerView.ViewHolder(view) {
         val icon: ImageView = view.findViewById(R.id.scriptIcon)
@@ -842,6 +1078,8 @@ private class ScriptAdapter(
         val packageName: TextView = view.findViewById(R.id.scriptPackage)
         val meta: TextView = view.findViewById(R.id.scriptMeta)
         val switch: MaterialSwitch = view.findViewById(R.id.scriptSwitch)
+        val check: MaterialCheckBox = view.findViewById(R.id.scriptCheck)
+        val normalBackground = view.background
         var isBinding = false
     }
 
@@ -888,6 +1126,12 @@ private class ScriptAdapter(
 
         holder.switch.tag = item
 
+        val isSelected = selectionMode && selectedKeys.contains(item.packageName)
+        holder.switch.isVisible = !selectionMode
+        holder.check.isVisible = selectionMode
+        holder.check.isChecked = isSelected
+        holder.itemView.background = if (isSelected) selectedBackground() else holder.normalBackground
+
         holder.isBinding = true
         try {
             holder.switch.isChecked = item.enabled
@@ -896,6 +1140,11 @@ private class ScriptAdapter(
         }
 
         holder.itemView.setOnClickListener { onClick(item) }
+        holder.itemView.setOnLongClickListener { view ->
+            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            onLongClick?.invoke(item)
+            true
+        }
     }
 
     companion object {
