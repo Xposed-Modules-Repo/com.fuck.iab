@@ -528,6 +528,28 @@ object ScriptStore {
         }
     }
 
+    /** Deletes multiple user scripts and cleans up their disabled-state entries. */
+    fun removeUserScripts(context: Context, service: XposedService, packageNames: List<String>): Int {
+        if (packageNames.isEmpty()) return 0
+        val deleted = mutableListOf<String>()
+        packageNames.forEach { packageName ->
+            val file = userFile(packageName)
+            if (RemoteFiles.delete(service, file)) {
+                ScriptDatabase.delete(context, ScriptOrigin.STORE, file)
+                deleted.add(packageName)
+            }
+        }
+        if (deleted.isNotEmpty()) {
+            val prefs = service.getRemotePreferences(fuck_iab())
+            val key = disabledKey(USER)
+            val names = prefs.getStringSet(key, emptySet())?.toMutableSet() ?: mutableSetOf()
+            if (names.removeAll(deleted.toSet())) {
+                prefs.edit(commit = true) { putStringSet(key, names) }
+            }
+        }
+        return deleted.size
+    }
+
     fun disabledScripts(service: XposedService): Set<String> =
         readStringSet(service, disabled_scripts())
 
@@ -556,6 +578,23 @@ object ScriptStore {
         if (listed) names.add(packageName) else names.remove(packageName)
 
         prefs.edit(commit = true) { putStringSet(key, names) }
+    }
+
+    /** Updates enabled state for multiple scripts with one preference commit per storage key. */
+    fun setEnabledBatch(service: XposedService, items: List<ScriptInfo>, enabled: Boolean) {
+        if (items.isEmpty()) return
+        val prefs = service.getRemotePreferences(fuck_iab())
+        val grouped = items.groupBy { if (it.type == OPT_IN) optInKey() else disabledKey(it.type) }
+        prefs.edit(commit = true) {
+            grouped.forEach { (key, groupItems) ->
+                val names = prefs.getStringSet(key, emptySet())?.toMutableSet() ?: mutableSetOf()
+                groupItems.forEach { item ->
+                    val listed = enabled == (item.type == OPT_IN)
+                    if (listed) names.add(item.packageName) else names.remove(item.packageName)
+                }
+                putStringSet(key, names)
+            }
+        }
     }
 
     fun toggleEnabled(service: XposedService?, key: String): Boolean {
