@@ -2394,3 +2394,12 @@ fun version_parens(): String {
     }
     return sb.toString()
 }
+
+fun logcatClearAndStream(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(54, 53, 61, 57, 59, 46, 122, 119, 56, 122, 59, 54, 54, 122, 119, 57, 122, 104, 100, 117, 62, 63, 44, 117, 52, 47, 54, 54, 97, 122, 54, 53, 61, 57, 59, 46, 122, 119, 44, 122, 46, 59, 61, 122, 119, 41, 122, 28, 17, 19, 27, 24, 96, 12, 122, 28, 8, 19, 30, 27, 96, 12)
+    for (num in arr) {
+        sb.append((num.xor(90)).toChar())
+    }
+    return sb.toString()
+}
