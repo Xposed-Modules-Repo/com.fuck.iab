@@ -11,6 +11,8 @@
          the app's own palette through the color resources, the rest override them inline. -->
     <style name="Base.Theme.F" parent="Theme.Material3.Dark.NoActionBar">
         <item name="myBackground">?attr/colorSurface</item>
+        <item name="myBarBackground">?attr/colorSurfaceContainerHigh</item>
+        <item name="myBarStroke">?attr/colorOutlineVariant</item>
         <!-- The wallpaper palette Material layers over this theme when dynamic color is on. -->
         <item name="dynamicColorThemeOverlay">@style/ThemeOverlay.Material3.DynamicColors.Dark</item>
         <item name="colorPrimary">@color/my_primary</item>
@@ -22,6 +24,8 @@
         <item name="colorSecondaryContainer">@color/my_secondary_container</item>
         <item name="colorOnSecondaryContainer">@color/my_on_secondary_container</item>
         <item name="android:windowBackground">?attr/colorSurface</item>
+        <!-- Keep the platform's translucent navigation-bar scrim and draw app content behind it. -->
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <!-- The status bar matches the window background, so the AMOLED overlay turns it black
              along with everything else; the inherited Material default used colorPrimary. -->
         <item name="android:statusBarColor">?attr/colorSurface</item>
@@ -66,6 +70,13 @@
         <item name="colorOnSecondaryContainer">#D4E8D0</item>
     </style>
 
+    <!-- Fixed active-indicator dimensions for the floating bottom bar. -->
+    <style name="Widget.F.BottomNavigationView.ActiveIndicator"
+        parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:width">55.5dp</item>
+        <item name="android:height">29dp</item>
+    </style>
+
     <!-- The AMOLED true-black surfaces, applied on top of the theme the same way DynamicColors
          layers its own overlay, so the black also wins over the wallpaper colors. The group
          palettes stay untouched; only the surface family goes black, and with it the elevation
@@ -73,6 +84,8 @@
          the style parentless: a dotted name without an explicit parent would make aapt2 look for a
          ThemeOverlay.F style that does not exist. -->
     <style name="ThemeOverlay.F.Amoled" parent="">
+        <item name="myBarBackground">#FF121212</item>
+        <item name="myBarStroke">#2AFFFFFF</item>
         <item name="colorSurface">@android:color/black</item>
         <item name="colorSurfaceBright">@android:color/black</item>
         <item name="colorSurfaceDim">@android:color/black</item>

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <attr name="myBackground" format="reference|color" />
+    <attr name="myBarBackground" format="reference|color" />
+    <attr name="myBarStroke" format="reference|color" />
 </resources>

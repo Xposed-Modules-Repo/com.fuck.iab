@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fixed gap between the floating pill and the system navigation bar. -->
+    <dimen name="floating_bottom_bar_margin">13.8dp</dimen>
+</resources>
