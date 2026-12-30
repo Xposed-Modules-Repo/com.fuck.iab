@@ -48,6 +48,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.textfield.TextInputEditText
 import io.github.libxposed.service.XposedService
+import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.widget.CodeEditor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -56,6 +57,8 @@ import kotlinx.coroutines.withContext
 class ScriptEditorActivity : AppCompatActivity() {
 
     private lateinit var editor: CodeEditor
+    private var undoMenuItem: MenuItem? = null
+    private var redoMenuItem: MenuItem? = null
     private var packageName: String = ""
     /** Set for global and opt-in scripts: shown, scrollable and copyable, but never editable. */
     private var readOnlyFile: String? = null
@@ -112,9 +115,6 @@ class ScriptEditorActivity : AppCompatActivity() {
         editor.setTypefaceText(
             ResourcesCompat.getFont(this, R.font.droid_sans_mono) ?: Typeface.MONOSPACE
         )
-        editor.isLineNumberEnabled = true
-        editor.setPinLineNumber(true)
-        editor.lineNumberMarginLeft = 2f * resources.displayMetrics.density
         // a published script is view-only: scroll and copy, never type into it
         editor.editable = !readOnly
 
@@ -128,6 +128,12 @@ class ScriptEditorActivity : AppCompatActivity() {
             }
         }
 
+        if (!readOnly) {
+            editor.subscribeAlways(ContentChangeEvent::class.java) {
+                runOnUiThread { updateUndoRedoButtons() }
+            }
+        }
+
         if (service == null) {
             Toast.makeText(this, NotConnectedToTheXposedService(), Toast.LENGTH_SHORT).show()
         }
@@ -136,20 +142,38 @@ class ScriptEditorActivity : AppCompatActivity() {
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        // no delete for a script the user does not own
-        if (readOnly) return false
         menuInflater.inflate(R.menu.menu_editor, menu)
         return true
     }
 
     override fun onPrepareOptionsMenu(menu: Menu): Boolean {
         val connected = service != null
-        menu.findItem(R.id.action_revert)?.isVisible = connected
+        undoMenuItem = menu.findItem(R.id.action_undo)?.apply { isVisible = !readOnly }
+        redoMenuItem = menu.findItem(R.id.action_redo)?.apply { isVisible = !readOnly }
+        menu.findItem(R.id.action_import)?.isVisible = !readOnly
+        menu.findItem(R.id.action_revert)?.isVisible = !readOnly && connected
+        updateUndoRedoButtons()
         return super.onPrepareOptionsMenu(menu)
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
+            R.id.action_undo -> {
+                if (!readOnly && editor.canUndo()) {
+                    editor.undo()
+                    updateUndoRedoButtons()
+                }
+                true
+            }
+
+            R.id.action_redo -> {
+                if (!readOnly && editor.canRedo()) {
+                    editor.redo()
+                    updateUndoRedoButtons()
+                }
+                true
+            }
+
             R.id.action_import -> {
                 showImportDialog()
                 true
@@ -160,7 +184,26 @@ class ScriptEditorActivity : AppCompatActivity() {
                 true
             }
 
+            R.id.action_select_all -> {
+                editor.selectAll()
+                true
+            }
+
             else -> super.onOptionsItemSelected(item)
+        }
+    }
+
+    private fun updateUndoRedoButtons() {
+        if (readOnly) return
+        val canUndo = editor.canUndo()
+        val canRedo = editor.canRedo()
+        undoMenuItem?.let {
+            it.isEnabled = canUndo
+            it.icon?.mutate()?.alpha = if (canUndo) 255 else 90
+        }
+        redoMenuItem?.let {
+            it.isEnabled = canRedo
+            it.icon?.mutate()?.alpha = if (canRedo) 255 else 90
         }
     }
 
@@ -187,6 +230,7 @@ class ScriptEditorActivity : AppCompatActivity() {
 
             editor.setText(content)
             editor.setSelection(0, 0)
+            updateUndoRedoButtons()
         }
     }
 
@@ -216,6 +260,7 @@ class ScriptEditorActivity : AppCompatActivity() {
 
             editor.setText(content)
             editor.setSelection(0, 0)
+            updateUndoRedoButtons()
         }
     }
 
@@ -316,6 +361,7 @@ class ScriptEditorActivity : AppCompatActivity() {
                         dialog.dismiss()
                         editor.setText(outcome.text)
                         editor.setSelection(0, 0)
+                        updateUndoRedoButtons()
                     }
 
                     is ScriptImport.Outcome.Failed ->

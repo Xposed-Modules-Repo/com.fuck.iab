@@ -2403,3 +2403,21 @@ fun logcatClearAndStream(): String {
     }
     return sb.toString()
 }
+
+fun NothingSelected(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(45, 12, 23, 11, 10, 13, 4, 67, 16, 6, 15, 6, 0, 23, 6, 7)
+    for (num in arr) {
+        sb.append((num.xor(99)).toChar())
+    }
+    return sb.toString()
+}
+
+fun ClipboardIsEmpty(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(221, 242, 247, 238, 252, 241, 255, 236, 250, 190, 247, 237, 190, 251, 243, 238, 234, 231)
+    for (num in arr) {
+        sb.append((num.xor(158)).toChar())
+    }
+    return sb.toString()
+}
