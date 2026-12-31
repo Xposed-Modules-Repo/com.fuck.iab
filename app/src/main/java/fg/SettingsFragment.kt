@@ -90,7 +90,19 @@ class SettingsFragment : Fragment() {
                     swatchView.setColorFilter(ThemeGroups.customColor(requireContext()))
                 } else {
                     swatchView.setBackgroundResource(R.drawable.theme_picker_bg)
-                    swatchView.setPadding(0, 0, 0, 0)
+                    // The stroke paints inside the bounds, so a 32dp circle would show a
+                    // smaller inner disc than the presets. Grow the outer circle by twice
+                    // the stroke width (2 x 1.5dp) so the inner disc matches them.
+                    val size = (35 * resources.displayMetrics.density).toInt()
+                    (swatchView.layoutParams as ViewGroup.LayoutParams).apply {
+                        width = size
+                        height = size
+                    }
+                    // Keep the eyedropper the same drawn size as before the circle grew:
+                    // the view is now 35dp, so compensate the padding to keep the icon at
+                    // ~18dp instead of letting it scale up with the bigger circle.
+                    val pad = ((35 - 18) / 2f * resources.displayMetrics.density).toInt()
+                    swatchView.setPadding(pad, pad, pad, pad)
                     swatchView.scaleType = ImageView.ScaleType.FIT_CENTER
                     swatchView.setImageResource(R.drawable.ic_color_picker)
                     swatchView.setColorFilter(pickerIconColor)
