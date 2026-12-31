@@ -133,6 +133,9 @@ class ScriptsFragment : Fragment() {
     private var filter: ScriptType? = null
     private var all: List<ScriptInfo> = emptyList()
     private var fabExpanded = false
+    private var speedDialBackCallback: OnBackPressedCallback? = null
+    private var searchBackCallback: OnBackPressedCallback? = null
+    private var speedDialScrim: View? = null
 
     private val importScriptLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -156,14 +159,17 @@ class ScriptsFragment : Fragment() {
         val importScriptFab = v.findViewById<FloatingActionButton>(R.id.importScriptFab)
         search = v.findViewById(R.id.searchInput)
         val swipe = v.findViewById<SwipeRefreshLayout>(R.id.swipeRefresh)
+        speedDialScrim = requireActivity().findViewById(R.id.speedDialScrim)
 
-        fun setSpeedDialExpanded(expanded: Boolean) {
-            fabExpanded = expanded
+        fun setSpeedDialOpen(open: Boolean) {
+            fabExpanded = open
+            speedDialBackCallback?.isEnabled = open
+            speedDialScrim?.isVisible = open
             newScript.animate().cancel()
-            newScript.animate().rotation(if (expanded) 45f else 0f).setDuration(180).start()
+            newScript.animate().rotation(if (open) 45f else 0f).setDuration(180).start()
             listOf(newScriptActionRow, importScriptRow).forEachIndexed { index, row ->
                 row.animate().cancel()
-                if (expanded) {
+                if (open) {
                     row.isVisible = true
                     row.animate()
                         .alpha(1f)
@@ -187,6 +193,41 @@ class ScriptsFragment : Fragment() {
             }
         }
 
+        val speedDialCallback = object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() = setSpeedDialOpen(false)
+        }
+        speedDialBackCallback = speedDialCallback
+
+        fun isSpeedDialItemTouch(event: MotionEvent, items: List<View>): Boolean {
+            val x = event.rawX.toInt()
+            val y = event.rawY.toInt()
+            val location = IntArray(2)
+            return items.any { item ->
+                item.getLocationOnScreen(location)
+                x >= location[0] && x < location[0] + item.width &&
+                    y >= location[1] && y < location[1] + item.height
+            }
+        }
+
+        // The scrim is an activity-level overlay, so it also covers the bottom bar.
+        // It sits above the FAB in z-order; touches on dial items fall through to
+        // their original views, while every other touch closes the dial and is consumed.
+        speedDialScrim?.setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN &&
+                !isSpeedDialItemTouch(event, listOf(
+                    newScriptActionRow,
+                    importScriptRow,
+                    newScriptActionFab,
+                    importScriptFab,
+                    newScript
+                ))) {
+                setSpeedDialOpen(false)
+                true
+            } else {
+                event.actionMasked != MotionEvent.ACTION_DOWN
+            }
+        }
+
         adapter = ScriptAdapter(requireContext()) { script ->
             // only the scripts the user owns can be edited, the rest are read-only
             if (script.type == ScriptType.USER) {
@@ -202,17 +243,17 @@ class ScriptsFragment : Fragment() {
 
         swipe.setOnRefreshListener { updateRemoteScripts(swipe) }
 
-        newScript.setOnClickListener { setSpeedDialExpanded(!fabExpanded) }
+        newScript.setOnClickListener { setSpeedDialOpen(!fabExpanded) }
 
         val launchNewScript = View.OnClickListener {
-            setSpeedDialExpanded(false)
+            setSpeedDialOpen(false)
             pickPackage()
         }
         newScriptActionFab.setOnClickListener(launchNewScript)
         newScriptActionRow.setOnClickListener(launchNewScript)
 
         val launchImportFile = View.OnClickListener {
-            setSpeedDialExpanded(false)
+            setSpeedDialOpen(false)
             importScriptLauncher.launch(
                 arrayOf(
                     textPlain(),
@@ -235,8 +276,14 @@ class ScriptsFragment : Fragment() {
         val backToSearch = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() = dismissSearch()
         }
-        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, backToSearch)
+        searchBackCallback = backToSearch
+        // These callbacks are registered explicitly rather than with a lifecycle owner so their
+        // order remains deterministic. Both are removed in onDestroyView().
+        requireActivity().onBackPressedDispatcher.addCallback(backToSearch)
         search.setOnFocusChangeListener { _, hasFocus -> backToSearch.isEnabled = hasFocus }
+
+        // Register last so an open speed dial gets first chance to handle Back.
+        requireActivity().onBackPressedDispatcher.addCallback(speedDialCallback)
 
         // Touching the list is "somewhere else", so the keyboard does not linger over it.
         list.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
@@ -312,6 +359,12 @@ class ScriptsFragment : Fragment() {
 
     override fun onDestroyView() {
         fabExpanded = false
+        searchBackCallback?.remove()
+        searchBackCallback = null
+        speedDialBackCallback?.remove()
+        speedDialBackCallback = null
+        speedDialScrim?.isVisible = false
+        speedDialScrim = null
         pickerDialog?.dismiss()
         pickerDialog = null
         sheet?.dismiss()

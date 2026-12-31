@@ -13,6 +13,7 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -50,6 +51,11 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
     private lateinit var toolbar: MaterialToolbar
 
     private val viewModel: MainViewModel by viewModels()
+
+    /** The current page is the top entry; page 1 is always the root. */
+    private var currentPage = PAGE_SCRIPTS
+    private val pageHistory = mutableListOf<Int>()
+    private var pageChangeInProgress = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -95,33 +101,136 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
             insets
         }
 
+        restorePageHistory(savedInstanceState)
+
         viewPager.adapter = ScreensAdapter(this)
         viewPager.offscreenPageLimit = 2
         viewPager.isUserInputEnabled = false
 
+        // Set the restored page before registering callbacks, so restoration is not
+        // mistaken for a new navigation and does not rewrite the saved history.
+        viewPager.setCurrentItem(currentPage, false)
+        bottomNav.selectedItemId = itemOf(currentPage)
+
         bottomNav.setOnItemSelectedListener { item ->
-            viewPager.setCurrentItem(pageOf(item.itemId), true)
+            navigateTo(pageOf(item.itemId))
             true
         }
 
         viewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
-                val itemId = itemOf(position)
-                if (bottomNav.selectedItemId != itemId) {
-                    bottomNav.selectedItemId = itemId
+                if (pageChangeInProgress) return
+                if (position != currentPage) {
+                    navigateTo(position)
+                    return
                 }
 
+                syncBottomNavigation(position)
                 titleFor(position)
                 invalidateOptionsMenu()
             }
         })
 
-        titleFor(PAGE_SCRIPTS)
+        // Register without a lifecycle owner: fragment callbacks are added later and therefore
+        // get priority, including after the activity stops and starts again.
+        onBackPressedDispatcher.addCallback(navigationBackCallback)
+
+        titleFor(currentPage)
 
         // every entry looks for a newer release on GitHub
         if (savedInstanceState == null) {
             UpdateChecker.check(this)
         }
+    }
+
+    /** Record a bottom-bar or pager selection using move-to-top history rules. */
+    private fun navigateTo(page: Int) {
+        if (pageChangeInProgress) return
+
+        if (page == PAGE_SCRIPTS) {
+            // Page 1 is the root: returning to it discards the rest of the history.
+            pageHistory.clear()
+            pageHistory.add(PAGE_SCRIPTS)
+        } else {
+            // A page never occurs twice in the history.
+            pageHistory.removeAll { it == page }
+            pageHistory.add(page)
+        }
+
+        showPage(page)
+    }
+
+    /** Change the visible page without recording another history entry. */
+    private fun showPage(page: Int) {
+        if (pageChangeInProgress) return
+        pageChangeInProgress = true
+        try {
+            currentPage = page
+            if (viewPager.currentItem != page) {
+                viewPager.setCurrentItem(page, true)
+            }
+            syncBottomNavigation(page)
+            titleFor(page)
+            invalidateOptionsMenu()
+        } finally {
+            pageChangeInProgress = false
+        }
+    }
+
+    private fun syncBottomNavigation(page: Int) {
+        val itemId = itemOf(page)
+        if (bottomNav.selectedItemId != itemId) {
+            bottomNav.selectedItemId = itemId
+        }
+    }
+
+    private fun restorePageHistory(savedInstanceState: Bundle?) {
+        pageHistory.clear()
+        if (savedInstanceState == null) {
+            pageHistory.add(PAGE_SCRIPTS)
+            currentPage = PAGE_SCRIPTS
+            return
+        }
+
+        val savedHistory = savedInstanceState.getIntegerArrayList(STATE_PAGE_HISTORY)
+        savedHistory?.forEach { page ->
+            if (page in PAGE_SCRIPTS..PAGE_SETTINGS && page !in pageHistory) {
+                pageHistory.add(page)
+            }
+        }
+        if (pageHistory.isEmpty() || pageHistory.first() != PAGE_SCRIPTS) {
+            pageHistory.clear()
+            pageHistory.add(PAGE_SCRIPTS)
+        }
+
+        val savedPage = savedInstanceState.getInt(STATE_CURRENT_PAGE, PAGE_SCRIPTS)
+        currentPage = if (savedPage in pageHistory) savedPage else pageHistory.last()
+    }
+
+    private val navigationBackCallback = object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() {
+            if (currentPage == PAGE_SCRIPTS) {
+                finish()
+                return
+            }
+
+            if (pageHistory.size > 1) {
+                // The current page is the top entry; reveal the previous one.
+                pageHistory.removeAt(pageHistory.lastIndex)
+                showPage(pageHistory.last())
+            } else {
+                // Defensive fallback: page 1 is always the root.
+                pageHistory.clear()
+                pageHistory.add(PAGE_SCRIPTS)
+                showPage(PAGE_SCRIPTS)
+            }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putIntegerArrayList(STATE_PAGE_HISTORY, ArrayList(pageHistory))
+        outState.putInt(STATE_CURRENT_PAGE, currentPage)
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -286,5 +395,7 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
         private const val VERSION_SCALE = 0.6f
 
         private const val PAGE_COUNT = 3
+        private const val STATE_PAGE_HISTORY = "main_page_history"
+        private const val STATE_CURRENT_PAGE = "main_current_page"
     }
 }
