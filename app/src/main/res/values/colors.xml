@@ -1,14 +1,21 @@
 <resources>
-    <color name="my_primary">#FF9000</color>
-    <color name="my_on_primary">#FFFFFF</color>
-    <color name="my_primary_container">#FFDDB3</color>
-    <color name="my_on_primary_container">#2B1700</color>
-    <color name="my_secondary">#795900</color>
-    <color name="my_on_secondary">#FFFFFF</color>
-    <color name="my_secondary_container">#FFDF9C</color>
-    <color name="my_on_secondary_container">#261A00</color>
+    <!-- The app is always dark (MainApplication forces MODE_NIGHT_YES), so this is the
+         effective dark palette. These colors must stay unqualified in values/ only: the
+         custom color wheel installs a ResourcesLoader whose synthesized table has an
+         all-zero ResTable_config, and AssetManager2 only lets a loader package override
+         an entry whose config compare()s equal to the best match. A values-night variant
+         would give these entries a night uiMode config and the loader would silently
+         lose, leaving the accent colors stuck on the base palette. -->
+    <color name="my_primary">#FFB866</color>
+    <color name="my_on_primary">#4A2800</color>
+    <color name="my_primary_container">#6B3D00</color>
+    <color name="my_on_primary_container">#FFDDB3</color>
+    <color name="my_secondary">#E6C36A</color>
+    <color name="my_on_secondary">#3F2E00</color>
+    <color name="my_secondary_container">#5C4300</color>
+    <color name="my_on_secondary_container">#FFDF9C</color>
     <!-- Icons drawn as a plain src, which nothing tints. -->
-    <color name="my_icon">#49454F</color>
+    <color name="my_icon">#CAC4D0</color>
 
     <!-- Editor card behind the Sora editor; matches the darcula theme background in
          assets/textmate/darcula.json so the wrapper's padding blends into the editor. -->
