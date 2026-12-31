@@ -69,7 +69,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    var autoScroll = true
+    private val _autoScroll = MutableStateFlow(true)
+    val autoScroll = _autoScroll.asStateFlow()
+
+    fun setAutoScroll(enabled: Boolean) {
+        _autoScroll.value = enabled
+    }
 
     private val _cleared = Channel<Unit>(Channel.BUFFERED)
 

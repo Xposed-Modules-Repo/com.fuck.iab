@@ -11,6 +11,12 @@
         android:icon="@drawable/ic_content_copy"
         android:title="Copy"
         app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/action_logs_auto_scroll"
+        android:icon="@drawable/ic_auto_scroll"
+        android:title="Auto-scroll: On"
+        android:checkable="true"
+        app:showAsAction="ifRoom" />
 <!--    <item-->
 <!--        android:id="@+id/action_logs_clear"-->
 <!--        android:icon="@drawable/ic_delete"-->

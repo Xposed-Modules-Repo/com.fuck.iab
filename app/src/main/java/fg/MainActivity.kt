@@ -247,6 +247,13 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
         menu.findItem(R.id.action_logs_retry)?.isVisible = onLogs
 //        menu.findItem(R.id.action_logs_clear)?.isVisible = onLogs
         menu.findItem(R.id.action_logs_copy)?.isVisible = onLogs
+        menu.findItem(R.id.action_logs_auto_scroll)?.apply {
+            isVisible = onLogs
+            val enabled = viewModel.autoScroll.value
+            setIcon(if (enabled) R.drawable.ic_auto_scroll else R.drawable.ic_auto_scroll_off)
+            isChecked = enabled
+            title = if (enabled) "Auto-scroll: On" else "Auto-scroll: Off"
+        }
 
         menu.findItem(R.id.action_github)?.isVisible = onHome
         menu.findItem(R.id.action_telegram)?.isVisible = onHome
@@ -271,6 +278,14 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
                 true
             }
 
+            R.id.action_logs_auto_scroll -> {
+                val enabled = !viewModel.autoScroll.value
+                viewModel.setAutoScroll(enabled)
+                logsFragment()?.scrollToBottom()
+                invalidateOptionsMenu()
+                true
+            }
+
             R.id.action_github -> {
                 openUrl(httpsGithubComXposedModulesRepoComFuckIabReleases())
                 true
@@ -288,6 +303,12 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
 
             else -> super.onOptionsItemSelected(item)
         }
+    }
+
+    private fun logsFragment(): LogFragment? {
+        return supportFragmentManager.fragments
+            .filterIsInstance<LogFragment>()
+            .lastOrNull { it.isAdded && it.view != null }
     }
 
     /** The whole log between code fences, so Telegram renders it as one code block. */
