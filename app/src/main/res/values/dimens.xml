@@ -2,4 +2,21 @@
 <resources>
     <!-- Fixed gap between the floating pill and the system navigation bar. -->
     <dimen name="floating_bottom_bar_margin">13.8dp</dimen>
+    <!-- Height of the floating pill (the bottom-navigation card). -->
+    <dimen name="floating_bottom_bar_height">69.8dp</dimen>
+    <!--
+        Bottom margin of the speed-dial FAB when the navigation-bar inset is zero. This equals
+        floating_bottom_bar_margin + floating_bottom_bar_height (83.6dp), i.e. the top edge of the
+        pill, so the FAB's own 16dp bottom padding leaves a 16dp gap above the pill. ScriptsFragment
+        adds the navigation-bar inset at runtime to keep that gap constant on every device.
+    -->
+    <dimen name="fab_speed_dial_margin">83.6dp</dimen>
+    <!--
+        Bottom padding of the scripts list when the navigation-bar inset is zero. It equals the top
+        edge of the speed dial's main FAB (fab_speed_dial_margin 83.6 + the speed dial's 16dp bottom
+        padding + the FAB's 56dp height = 155.6dp) plus an 8dp breathing gap, so the last row always
+        clears the FAB. ScriptsFragment adds the navigation-bar inset at runtime to keep that
+        clearance constant on every device.
+    -->
+    <dimen name="scripts_list_bottom_padding">163.6dp</dimen>
 </resources>

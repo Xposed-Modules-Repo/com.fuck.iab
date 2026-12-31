@@ -15,6 +15,8 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
@@ -265,6 +267,38 @@ class ScriptsFragment : Fragment() {
                     applyFilters(empty)
                 }
             }
+        }
+
+        // The floating pill lifts itself above the system navigation bar at runtime (MainActivity
+        // adds the navigation-bar inset to its bottom margin), but the speed dial used to sit at a
+        // fixed margin, so the gap between the two shrank on devices with a tall navigation bar.
+        // Mirror the pill's logic here: keep the FAB's bottom edge a constant 16dp above the pill
+        // (the 16dp gap is the speed dial's own bottom padding) on every device.
+        val fabSpeedDial = v.findViewById<View>(R.id.fabSpeedDial)
+        ViewCompat.setOnApplyWindowInsetsListener(fabSpeedDial) { view, insets ->
+            val navigationBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+            val layoutParams = view.layoutParams as ViewGroup.MarginLayoutParams
+            layoutParams.bottomMargin = view.resources.getDimensionPixelSize(
+                R.dimen.fab_speed_dial_margin
+            ) + navigationBars.bottom
+            view.layoutParams = layoutParams
+            insets
+        }
+
+        // The list's bottom padding used to be a fixed value tuned for the old FAB position, so on
+        // devices without a navigation bar the last row floated far above the FAB. Give it the same
+        // inset-aware treatment: keep an 8dp clearance above the FAB on every device.
+        ViewCompat.setOnApplyWindowInsetsListener(list) { view, insets ->
+            val navigationBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+            view.setPadding(
+                view.paddingLeft,
+                view.paddingTop,
+                view.paddingRight,
+                view.resources.getDimensionPixelSize(
+                    R.dimen.scripts_list_bottom_padding
+                ) + navigationBars.bottom
+            )
+            insets
         }
 
         return v

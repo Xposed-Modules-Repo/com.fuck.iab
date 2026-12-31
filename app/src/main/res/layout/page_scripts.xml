@@ -107,7 +107,7 @@
                 android:paddingStart="16dp"
                 android:paddingTop="4dp"
                 android:paddingEnd="16dp"
-                android:paddingBottom="207.6dp" />
+                android:paddingBottom="@dimen/scripts_list_bottom_padding" />
         </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
         <LinearLayout
@@ -115,7 +115,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|end"
-            android:layout_marginBottom="127.6dp"
+            android:layout_marginBottom="@dimen/fab_speed_dial_margin"
             android:clipChildren="false"
             android:clipToPadding="false"
             android:gravity="end"
