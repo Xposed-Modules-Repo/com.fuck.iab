@@ -1,92 +1,106 @@
 package fg
 
 import android.app.Application
+import android.content.Context
 import android.util.Log
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.fuck.iab.CouldNotReadTheLog1S
-import com.fuck.iab.Error__
-import com.fuck.iab.ReadingTheModuleLogNeedsRootTheAppRunsSuLogcatAndNoSuWasFoun944dea
-import com.fuck.iab.RootAccessWasDeniedAllowRootForFkiabInYourRootManagerThenRetd6a4d0
 import com.fuck.iab.ScriptInfo
 import com.fuck.iab.ScriptStore
-import com.fuck.iab.ScriptType
-import com.fuck.iab.TheLogStreamEndedWithoutAnyOutput
-import com.fuck.iab.__A_Z__
-import com.fuck.iab._c
-import com.fuck.iab._s_
-import com.fuck.iab.logcatBAllCLogcatVTagSFkiabVFridaV
-import com.fuck.iab.logcat__v_tag__s_FKIAB_V_FRIDA_V
-import com.fuck.iab.newline
-import com.fuck.iab.se26549
-import com.fuck.iab.space
-import com.fuck.iab.su
 import io.github.libxposed.service.XposedService
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+private const val TAG = "MainViewModel"
+private const val KEY_AUTO_SCROLL = "auto_scroll"
+private const val MAX_LOG_LINES = 2000
+private const val MAX_LOG_CHARS = 200_000
+
 data class UiState(
-    val connectionStatus: Int = 0, // 0 not sure, 1 connected, 2 not connected
+    val connectionStatus: Int = 0,
     val framework: String = "",
     val scripts: List<ScriptInfo> = emptyList()
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val logsArray = ArrayDeque<String>()
-    private val _logs = Channel<String>(1000)
-    val logs = _logs.receiveAsFlow()
+    class LogChunk(
+        val text: String,
+        val epoch: Int,
+        val nextSeq: Long,
+        val replace: Boolean
+    )
 
-    // Suspending send applies backpressure while the log page drains, so a burst of buffered
-    // lines is never dropped the way trySend drops whatever the finite buffer cannot carry.
-    // The large capacity also lets the collector drain a whole buffered dump in one pass.
-    suspend fun addLog(text: String) {
-        synchronized(logsArray) {
-            logsArray.addLast(text)
+    // The buffer is the only source of truth; the UI reads what it has not shown yet.
+    private val lines = ArrayDeque<String>()
+    private var charCount = 0
+    private var firstSeq = 0L
+    private var epoch = 0
 
-            while (logsArray.size > 5000) {
-                logsArray.removeFirst()
+    private val _logVersion = MutableStateFlow(0L)
+    val logVersion = _logVersion.asStateFlow()
+
+    fun addLog(text: String) = append(text, null)
+
+    /** Lines from a cancelled stream (owner) are dropped, so they cannot reappear after a clear. */
+    private fun append(text: String, owner: Job?) {
+        synchronized(lines) {
+            if (owner != null && !owner.isActive) return
+
+            lines.addLast(text)
+            charCount += text.length
+
+            while (lines.size > MAX_LOG_LINES || (charCount > MAX_LOG_CHARS && lines.size > 1)) {
+                charCount -= lines.removeFirst().length
+                firstSeq++
             }
         }
-
-        _logs.send(text)
+        _logVersion.update { it + 1 }
     }
 
-    fun getLogs(): String {
-        return synchronized(logsArray) {
-            logsArray.joinToString("")
+    fun readLogs(seenEpoch: Int, fromSeq: Long): LogChunk = synchronized(lines) {
+        val replace = seenEpoch != epoch || fromSeq < firstSeq
+        val start = if (replace) 0 else (fromSeq - firstSeq).toInt()
+        val text = buildString {
+            for (i in start until lines.size) append(lines[i])
         }
+        LogChunk(text, epoch, firstSeq + lines.size, replace)
     }
+
+    fun getLogs(): String = synchronized(lines) { lines.joinToString("") }
 
     fun clearLogs() {
-        synchronized(logsArray) {
-            logsArray.clear()
+        synchronized(lines) {
+            lines.clear()
+            charCount = 0
+            firstSeq = 0L
+            epoch++
         }
+        _logVersion.update { it + 1 }
     }
 
-    private val _autoScroll = MutableStateFlow(true)
+    private val settings = application.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    private val _autoScroll = MutableStateFlow(settings.getBoolean(KEY_AUTO_SCROLL, true))
     val autoScroll = _autoScroll.asStateFlow()
 
     fun setAutoScroll(enabled: Boolean) {
         _autoScroll.value = enabled
+        settings.edit { putBoolean(KEY_AUTO_SCROLL, enabled) }
     }
 
-    private val _cleared = Channel<Unit>(Channel.BUFFERED)
-
-    val cleared = _cleared.receiveAsFlow()
-
-    fun clearLogView() {
-        clearLogs()
-        _cleared.trySend(Unit)
-    }
+    fun clearLogView() = clearLogs()
 
     private var logcatJob: Job? = null
 
@@ -96,17 +110,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         logcatJob = viewModelScope.launch(Dispatchers.IO) {
+            val job = coroutineContext.job
+            val follow = "logcat -v tag -s FKIAB:V FRIDA:V"
+            // ";" so that a partial failure of -c does not stop the stream from starting
+            val command = if (clearLogs) "logcat -b all -c; $follow" else follow
+
             val process = try {
-                Runtime.getRuntime().exec(
-                    arrayOf(
-                        su(),
-                        _c(),
-                        if (clearLogs) logcatBAllCLogcatVTagSFkiabVFridaV() else logcat__v_tag__s_FKIAB_V_FRIDA_V()
-                    )
-                )
+                ProcessBuilder("su", "-c", command).start()
             } catch (e: Exception) {
-                withContext(Dispatchers.Main) { addLog(ReadingTheModuleLogNeedsRootTheAppRunsSuLogcatAndNoSuWasFoun944dea() + newline()) }
+                append("Reading the module log needs root. The app runs \"su logcat\", and no su was found on this device, so nothing can be shown here.\n", job)
                 return@launch
+            }
+
+            // readLine() ignores cancellation; destroying the process unblocks it
+            val killer = launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    process.destroy()
+                }
+            }
+            // stderr must be drained, otherwise a full pipe can stall the process
+            launch {
+                runCatching { process.errorStream.bufferedReader().forEachLine { } }
             }
 
             try {
@@ -114,45 +140,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 var line = reader.readLine()
 
                 if (line == null) {
-                    val code = try {
-                        process.waitFor()
-                    } catch (e: Exception) {
-                        -1
-                    }
-
-                    withContext(Dispatchers.Main) {
-                        addLog(
-                            (if (code != 0) RootAccessWasDeniedAllowRootForFkiabInYourRootManagerThenRetd6a4d0()
-                            else TheLogStreamEndedWithoutAnyOutput()) + newline()
-                        )
-                    }
-
+                    val code = process.waitFor()
+                    append(
+                        (if (code != 0) "Root access was denied. Allow root for FKIAB in your root manager, then retry."
+                        else "The log stream ended without any output.") + "\n",
+                        job
+                    )
                     return@launch
                 }
 
-                while (isActive) {
-                    val index = line.indexOf(se26549())
+                val azPattern = Regex("^[A-Z]/")
+                while (line != null && job.isActive) {
+                    val index = line.indexOf(": ")
 
                     val clean = if (index != -1) {
                         line.substring(0, index)
-                            .replace(Regex(__A_Z__()), "")
+                            .replace(azPattern, "")
                             .trim() +
-                                _s_() +
+                                " : " +
                                 line.substring(index + 2)
                     } else {
                         line
                     }
 
-                    // addLog is thread-safe, so the reader stays on IO. The per-line hop to the
-                    // main thread is what made buffered logs crawl in one at a time.
-                    addLog(clean + newline())
+                    append(clean + "\n", job)
 
-                    line = reader.readLine() ?: break
+                    line = reader.readLine()
                 }
             } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    addLog(String.format(CouldNotReadTheLog1S(), e.message ?: e.javaClass.simpleName) + newline())
-                }
+                append("Could not read the log: ${e.message ?: e.javaClass.simpleName}\n", job)
+            } finally {
+                killer.cancel()
             }
         }
     }
@@ -167,7 +185,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _state = MutableStateFlow(UiState())
     val state = _state.asStateFlow()
 
+    @Volatile
     private var currentService: XposedService? = null
+
+    private var refreshJob: Job? = null
+
+    // Keeps writes in the order the user made them
+    private val writeMutex = Mutex()
 
     fun attachService(service: XposedService?) {
         currentService = service
@@ -175,67 +199,60 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update {
             it.copy(
                 connectionStatus = if (service != null) 1 else 2,
-                framework = service?.let { s -> s.frameworkName + space() + s.frameworkVersionCode } ?: ""
+                framework = service?.let { s -> s.frameworkName + " " + s.frameworkVersionCode } ?: ""
             )
         }
 
-        if (service == null) {
-            return
+        if (service != null) {
+            refresh()
         }
-
-        refresh()
     }
 
     fun refresh() {
         val service = currentService ?: return
 
-        viewModelScope.launch {
-            val loaded = withContext(Dispatchers.IO) { load(service) }
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
+            val scripts = withContext(Dispatchers.IO) {
+                runCatching { ScriptStore.inventory(getApplication<Application>(), service) }
+                    .onFailure { Log.e(TAG, "Could not load scripts", it) }
+                    .getOrNull()
+            } ?: return@launch
 
-            _state.update {
-                it.copy(
-                    scripts = loaded.scripts,
-//                    hookedApps = loaded.apps
-                )
-            }
+            _state.update { it.copy(scripts = scripts) }
         }
     }
 
-    private class Loaded(
-        val scripts: List<ScriptInfo>
-    )
-
-    private fun load(service: XposedService?): Loaded {
-        val context = getApplication<Application>()
-
-        val scripts = ScriptStore.inventory(context, service)
-
-        return Loaded(
-            scripts = scripts
-        )
+    fun setEnabled(item: ScriptInfo, enabled: Boolean) = write { service ->
+        ScriptStore.setEnabled(service, item.packageName, item.type, enabled)
     }
 
-    fun setEnabled(item: ScriptInfo, enabled: Boolean) {
+    private fun write(block: (XposedService) -> Unit) {
         val service = currentService ?: return
 
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                ScriptStore.setEnabled(service, item.packageName, item.type, enabled)
-                item.enabled = !item.enabled
+            writeMutex.withLock {
+                withContext(Dispatchers.IO) {
+                    runCatching { block(service) }
+                        .onFailure { Log.e(TAG, "Could not save the change", it) }
+                }
             }
-//            refresh()
+            // Reload instead of mutating objects that the current state still holds
+            refresh()
         }
     }
 
-    /** A Settings toggle, read from the remote preferences through the service. */
     fun toggleEnabled(key: String): Boolean = ScriptStore.toggleEnabled(currentService, key)
 
     fun setToggle(key: String, enabled: Boolean) {
         val service = currentService ?: return
 
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                ScriptStore.setToggle(service, key, enabled)
+            writeMutex.withLock {
+                withContext(Dispatchers.IO) {
+                    runCatching { ScriptStore.setToggle(service, key, enabled) }
+                        .onFailure { Log.e(TAG, "Could not save toggle $key", it) }
+                }
             }
         }
     }

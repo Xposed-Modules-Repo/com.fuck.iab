@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
@@ -11,20 +12,22 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.fuck.iab.R
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-// Log fragment: the output only; the actions live in the toolbar.
+private const val MAX_VIEW_CHARS = 40_000
+private const val KEEP_VIEW_CHARS = 20_000
+private const val RENDER_INTERVAL_MS = 50L
+
 class LogFragment : Fragment() {
 
     private var logcatScroll: LogScrollView? = null
+    private var logcatText: TextView? = null
 
     private val viewModel: MainViewModel by activityViewModels()
 
-    private val scrollToBottomAction = Runnable {
-        if (viewModel.autoScroll.value) {
-            logcatScroll?.fullScroll(View.FOCUS_DOWN)
-        }
-    }
+    private var bottomKeepListener: ViewTreeObserver.OnPreDrawListener? = null
+    private var lastTarget = -1
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -35,9 +38,30 @@ class LogFragment : Fragment() {
         val scroll = view.findViewById<LogScrollView>(R.id.logcatScroll)
         val text = view.findViewById<TextView>(R.id.logcatView)
         logcatScroll = scroll
+        logcatText = text
+        lastTarget = -1
 
-        // End the log viewport exactly at the top of the floating pill, measured at runtime so it
-        // tracks the bar wherever it sits.
+        val keepListener = object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                val s = logcatScroll ?: return true
+                val t = logcatText ?: return true
+                if (!viewModel.autoScroll.value) return true
+                // Tracks the target, not only the text height, so a resized viewport is handled too
+                val target = (t.height - (s.height - s.paddingBottom)).coerceAtLeast(0)
+                // hasSelection: do not scroll the selected text away while the user is copying it
+                if (s.draggingAwayFromBottom || s.followStillSettling() || t.hasSelection()) {
+                    lastTarget = -1 // pin to the bottom again on the first draw afterwards
+                    return true
+                }
+                if (target == lastTarget) return true
+                lastTarget = target
+                if (target != s.scrollY) s.scrollTo(0, target)
+                return true
+            }
+        }
+        bottomKeepListener = keepListener
+        scroll.viewTreeObserver.addOnPreDrawListener(keepListener)
+
         scroll.applyBottomNavClearance(view) { clearance ->
             val layoutParams = scroll.layoutParams as ViewGroup.MarginLayoutParams
             if (layoutParams.bottomMargin != clearance) {
@@ -46,54 +70,33 @@ class LogFragment : Fragment() {
             }
         }
 
-        // Keep the complete text view selectable. The ViewModel owns the log buffer, so a
-        // recreated view starts with the same content even if a channel value was already consumed.
-        text.text = viewModel.getLogs()
-
         viewLifecycleOwner.lifecycleScope.launch {
+            // Kept across STOPPED/STARTED so that only unseen lines are appended
+            var epoch = -1
+            var nextSeq = 0L
+
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
-                    // Batch the appends. One append + layout + scroll per line makes a burst of
-                    // buffered logs crawl in one at a time, so lines pile up here and go in as a
-                    // single append on the next frame instead.
-                    val pendingLogs = StringBuilder()
-                    var flushScheduled = false
+                    viewModel.logVersion.collect {
+                        val chunk = viewModel.readLogs(epoch, nextSeq)
+                        epoch = chunk.epoch
+                        nextSeq = chunk.nextSeq
 
-                    viewModel.logs.collect { log ->
-                        pendingLogs.append(log)
-
-                        if (!flushScheduled) {
-                            flushScheduled = true
-                            text.post {
-                                flushScheduled = false
-                                text.append(pendingLogs)
-                                pendingLogs.setLength(0)
-
-                                if (text.text.length > 100000) {
-                                    text.text = text.text.takeLast(50000)
-                                }
-
-                                scrollToBottom()
-                            }
+                        if (chunk.replace) {
+                            text.setText(chunk.text, TextView.BufferType.EDITABLE)
+                        } else if (chunk.text.isNotEmpty()) {
+                            text.append(chunk.text)
                         }
+                        trimToLimit(text)
+
+                        delay(RENDER_INTERVAL_MS) // batches bursts of lines
                     }
                 }
 
                 launch {
                     viewModel.autoScroll.collect { enabled ->
-                        // With auto-scroll off, the framework must not drag the view back toward
-                        // the bottom every time an append moves the selection caret off-screen.
                         scroll.allowChildScrollRequests = enabled
-
-                        if (enabled) {
-                            scrollToBottom()
-                        }
-                    }
-                }
-
-                launch {
-                    viewModel.cleared.collect {
-                        text.text = ""
+                        if (enabled) scrollToBottom()
                     }
                 }
             }
@@ -102,30 +105,35 @@ class LogFragment : Fragment() {
         return view
     }
 
-    fun scrollToBottom() {
-        val scroll = logcatScroll ?: return
-        if (!viewModel.autoScroll.value) {
-            return
-        }
+    private fun trimToLimit(view: TextView) {
+        val content = view.editableText ?: return
+        if (content.length <= MAX_VIEW_CHARS) return
 
-        // Coalesce a burst of log lines into one scroll request instead of queueing one task
-        // per received line.
-        scroll.removeCallbacks(scrollToBottomAction)
-        scroll.post(scrollToBottomAction)
+        val from = content.length - KEEP_VIEW_CHARS
+        val newline = content.indexOf('\n', from)
+        content.delete(0, if (newline >= 0) newline + 1 else from)
+    }
+
+    fun scrollToBottom() {
+        val s = logcatScroll ?: return
+        val t = logcatText ?: return
+        if (!viewModel.autoScroll.value) return
+        if (t.height == 0) return
+        val target = (t.height - (s.height - s.paddingBottom)).coerceAtLeast(0)
+        if (target != s.scrollY) s.scrollTo(0, target)
     }
 
     override fun onResume() {
         super.onResume()
-        scrollToBottom()
 
-        // This page is a tab now, so the stream starts when it becomes visible rather than
-        // when the app opens. The ViewModel ignores a second start while one is running.
         viewModel.startLogcatStreaming(false)
     }
 
     override fun onDestroyView() {
-        logcatScroll?.removeCallbacks(scrollToBottomAction)
+        bottomKeepListener?.let { logcatScroll?.viewTreeObserver?.removeOnPreDrawListener(it) }
+        bottomKeepListener = null
         logcatScroll = null
+        logcatText = null
         super.onDestroyView()
     }
 }
