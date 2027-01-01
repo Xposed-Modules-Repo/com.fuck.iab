@@ -36,6 +36,16 @@ class LogFragment : Fragment() {
         val text = view.findViewById<TextView>(R.id.logcatView)
         logcatScroll = scroll
 
+        // End the log viewport exactly at the top of the floating pill, measured at runtime so it
+        // tracks the bar wherever it sits.
+        scroll.applyBottomNavClearance(view) { clearance ->
+            val layoutParams = scroll.layoutParams as ViewGroup.MarginLayoutParams
+            if (layoutParams.bottomMargin != clearance) {
+                layoutParams.bottomMargin = clearance
+                scroll.layoutParams = layoutParams
+            }
+        }
+
         // Keep the complete text view selectable. The ViewModel owns the log buffer, so a
         // recreated view starts with the same content even if a channel value was already consumed.
         text.text = viewModel.getLogs()

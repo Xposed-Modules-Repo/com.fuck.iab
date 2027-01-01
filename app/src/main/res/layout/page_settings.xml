@@ -7,8 +7,7 @@
         android:id="@+id/settingsContent"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingBottom="147.6dp">
+        android:orientation="vertical">
 
         <!-- Section header. -->
         <TextView

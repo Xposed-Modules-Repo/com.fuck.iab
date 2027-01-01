@@ -15,8 +15,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
@@ -136,6 +134,7 @@ class ScriptsFragment : Fragment() {
     private var speedDialBackCallback: OnBackPressedCallback? = null
     private var searchBackCallback: OnBackPressedCallback? = null
     private var speedDialScrim: View? = null
+    private var fabSpeedDial: View? = null
 
     private val importScriptLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -152,11 +151,16 @@ class ScriptsFragment : Fragment() {
 
         list = v.findViewById(R.id.scriptsList)
         val empty = v.findViewById<TextView>(R.id.scriptsEmpty)
-        val newScript = v.findViewById<FloatingActionButton>(R.id.newScriptButton)
-        val newScriptActionRow = v.findViewById<View>(R.id.newScriptActionRow)
-        val newScriptActionFab = v.findViewById<FloatingActionButton>(R.id.newScriptActionFab)
-        val importScriptRow = v.findViewById<View>(R.id.importScriptRow)
-        val importScriptFab = v.findViewById<FloatingActionButton>(R.id.importScriptFab)
+        // The speed dial lives in the activity layout, not in this fragment's page, so it can
+        // reach the top of the app in every orientation. It no longer dies with the fragment
+        // view, so its visibility follows the current page in onResume/onPause instead.
+        val fabSpeedDial = requireActivity().findViewById<View>(R.id.fabSpeedDial)
+        this.fabSpeedDial = fabSpeedDial
+        val newScript = requireActivity().findViewById<FloatingActionButton>(R.id.newScriptButton)
+        val newScriptActionRow = requireActivity().findViewById<View>(R.id.newScriptActionRow)
+        val newScriptActionFab = requireActivity().findViewById<FloatingActionButton>(R.id.newScriptActionFab)
+        val importScriptRow = requireActivity().findViewById<View>(R.id.importScriptRow)
+        val importScriptFab = requireActivity().findViewById<FloatingActionButton>(R.id.importScriptFab)
         search = v.findViewById(R.id.searchInput)
         val swipe = v.findViewById<SwipeRefreshLayout>(R.id.swipeRefresh)
         speedDialScrim = requireActivity().findViewById(R.id.speedDialScrim)
@@ -316,20 +320,16 @@ class ScriptsFragment : Fragment() {
             }
         }
 
-        // The floating pill lifts itself above the system navigation bar at runtime (MainActivity
-        // adds the navigation-bar inset to its bottom margin), but the speed dial used to sit at a
-        // fixed margin, so the gap between the two shrank on devices with a tall navigation bar.
-        // Mirror the pill's logic here: keep the FAB's bottom edge a constant 16dp above the pill
-        // (the 16dp gap is the speed dial's own bottom padding) on every device.
-        val fabSpeedDial = v.findViewById<View>(R.id.fabSpeedDial)
-        ViewCompat.setOnApplyWindowInsetsListener(fabSpeedDial) { view, insets ->
-            val navigationBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
-            val layoutParams = view.layoutParams as ViewGroup.MarginLayoutParams
-            layoutParams.bottomMargin = view.resources.getDimensionPixelSize(
-                R.dimen.fab_speed_dial_margin
-            ) + navigationBars.bottom
-            view.layoutParams = layoutParams
-            insets
+        // The dial clears the floating pill using the pill's measured position, so its margin
+        // tracks the bar in every orientation without a hardcoded dimen.
+        fabSpeedDial.applyBottomNavClearance(
+            requireActivity().findViewById(R.id.root)
+        ) { clearance ->
+            val layoutParams = fabSpeedDial.layoutParams as ViewGroup.MarginLayoutParams
+            if (layoutParams.bottomMargin != clearance) {
+                layoutParams.bottomMargin = clearance
+                fabSpeedDial.layoutParams = layoutParams
+            }
         }
 
         // Scrolling down tucks the speed dial away so it never covers the row being read; scrolling
@@ -371,20 +371,15 @@ class ScriptsFragment : Fragment() {
             }
         })
 
-        // The list's bottom padding used to be a fixed value tuned for the old FAB position, so on
-        // devices without a navigation bar the last row floated far above the FAB. Give it the same
-        // inset-aware treatment: keep an 8dp clearance above the FAB on every device.
-        ViewCompat.setOnApplyWindowInsetsListener(list) { view, insets ->
-            val navigationBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
-            view.setPadding(
-                view.paddingLeft,
-                view.paddingTop,
-                view.paddingRight,
-                view.resources.getDimensionPixelSize(
-                    R.dimen.scripts_list_bottom_padding
-                ) + navigationBars.bottom
-            )
-            insets
+        // The list's bottom padding keeps the last row a breath above the pill instead of glued to
+        // it. It deliberately does NOT reserve room for the main FAB: scrolling down hides the FAB
+        // anyway, so padding for it would just be dead space at the bottom of the list.
+        list.applyBottomNavClearance(v) { clearance ->
+            val padding = clearance +
+                    list.resources.getDimensionPixelSize(R.dimen.content_bottom_gap)
+            if (list.paddingBottom != padding) {
+                list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight, padding)
+            }
         }
 
         return v
@@ -393,7 +388,20 @@ class ScriptsFragment : Fragment() {
     override fun onResume() {
         super.onResume()
 
+        // Only the current page reaches RESUMED under FragmentStateAdapter, so this is the
+        // moment the activity-level dial belongs on screen; the scrim re-appears only if the
+        // dial was left open when the page was last visible.
+        fabSpeedDial?.isVisible = true
+        speedDialScrim?.isVisible = fabExpanded
+
         viewModel.refresh()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        // Park the activity-level dial (and its scrim) while another page is in front.
+        fabSpeedDial?.isVisible = false
+        speedDialScrim?.isVisible = false
     }
 
     override fun onDestroyView() {
@@ -404,6 +412,9 @@ class ScriptsFragment : Fragment() {
         speedDialBackCallback = null
         speedDialScrim?.isVisible = false
         speedDialScrim = null
+        // The dial is an activity-level view; hide it so it doesn't float over other pages.
+        fabSpeedDial?.isVisible = false
+        fabSpeedDial = null
         pickerDialog?.dismiss()
         pickerDialog = null
         sheet?.dismiss()

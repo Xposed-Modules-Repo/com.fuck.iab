@@ -19,24 +19,15 @@
     <dimen name="bottom_nav_padding_top">8dp</dimen>
     <dimen name="bottom_nav_padding_bottom">8dp</dimen>
     <!--
-        Bottom margin of the speed-dial FAB when the navigation-bar inset is zero. This equals
-        floating_bottom_bar_margin + floating_bottom_bar_height (83.6dp), i.e. the top edge of the
-        pill, so the FAB's own 16dp bottom padding leaves a 16dp gap above the pill. ScriptsFragment
-        adds the navigation-bar inset at runtime to keep that gap constant on every device.
-    -->
-    <dimen name="fab_speed_dial_margin">83.6dp</dimen>
-    <!--
         How far the scripts list must scroll in one direction before the speed-dial FAB tucks away
         (or comes back). Acts as a debounce so a tiny nudge doesn't hide the FAB; a direction change
         resets the accumulated scroll, so returning takes the same deliberate amount of scrolling.
     -->
     <dimen name="fab_hide_scroll_threshold">24dp</dimen>
     <!--
-        Bottom padding of the scripts list when the navigation-bar inset is zero. It equals the top
-        edge of the speed dial's main FAB (fab_speed_dial_margin 83.6 + the speed dial's 16dp bottom
-        padding + the FAB's 56dp height = 155.6dp) plus an 8dp breathing gap, so the last row always
-        clears the FAB. ScriptsFragment adds the navigation-bar inset at runtime to keep that
-        clearance constant on every device.
+        Breathing room between the end of page content (last scripts row, bottom settings card) and
+        the top of the floating pill, so neither looks glued to the bar. The log viewport is the
+        exception: it ends exactly at the pill top, so its text never leaves a gap.
     -->
-    <dimen name="scripts_list_bottom_padding">83.6dp</dimen>
+    <dimen name="content_bottom_gap">16dp</dimen>
 </resources>

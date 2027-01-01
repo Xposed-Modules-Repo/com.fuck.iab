@@ -56,6 +56,22 @@ class SettingsFragment : Fragment() {
     ): View {
         val v = inflater.inflate(R.layout.page_settings, container, false)
 
+        // The settings content ends a breath above the floating pill, measured at runtime so it
+        // tracks the bar wherever it sits; the gap keeps the last card from looking glued to it.
+        val content = v.findViewById<View>(R.id.settingsContent)
+        content.applyBottomNavClearance(v) { clearance ->
+            val padding = clearance +
+                    content.resources.getDimensionPixelSize(R.dimen.content_bottom_gap)
+            if (content.paddingBottom != padding) {
+                content.setPadding(
+                    content.paddingLeft,
+                    content.paddingTop,
+                    content.paddingRight,
+                    padding
+                )
+            }
+        }
+
         val themeRows = v.findViewById<LinearLayout>(R.id.themeRows)
         val current = ThemeGroups.current(requireContext())
 
