@@ -21,8 +21,4 @@
         android:icon="@drawable/ic_delete"
         android:title="Delete"
         app:showAsAction="never" />
-    <item
-        android:id="@+id/action_select_all"
-        android:title="Select all"
-        app:showAsAction="never" />
 </menu>

@@ -201,11 +201,6 @@ class ScriptEditorActivity : AppCompatActivity() {
                 true
             }
 
-            R.id.action_select_all -> {
-                editor.selectAll()
-                true
-            }
-
             else -> super.onOptionsItemSelected(item)
         }
     }
