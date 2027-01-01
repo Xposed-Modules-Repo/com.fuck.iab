@@ -332,6 +332,45 @@ class ScriptsFragment : Fragment() {
             insets
         }
 
+        // Scrolling down tucks the speed dial away so it never covers the row being read; scrolling
+        // up brings it back. A tiny nudge shouldn't trigger it, so the scroll distance is
+        // accumulated and the FAB only reacts once it passes a small threshold; a direction change
+        // resets the counter, so coming back takes the same deliberate scroll. Any in-flight
+        // animation is cancelled first to stay interruptible.
+        var fabHidden = false
+        var scrollAccum = 0
+        val hideThreshold = requireContext().resources.getDimensionPixelSize(
+            R.dimen.fab_hide_scroll_threshold
+        )
+        list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if ((dy > 0 && scrollAccum < 0) || (dy < 0 && scrollAccum > 0)) scrollAccum = 0
+                scrollAccum += dy
+                if (scrollAccum > hideThreshold && !fabHidden) {
+                    fabHidden = true
+                    fabSpeedDial.animate().cancel()
+                    // fade out while sinking downward and shrinking
+                    fabSpeedDial.animate()
+                        .alpha(0f)
+                        .scaleX(0.6f)
+                        .scaleY(0.6f)
+                        .translationY(fabSpeedDial.height.toFloat())
+                        .setDuration(200)
+                        .start()
+                } else if (scrollAccum < -hideThreshold && fabHidden) {
+                    fabHidden = false
+                    fabSpeedDial.animate().cancel()
+                    fabSpeedDial.animate()
+                        .alpha(1f)
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .translationY(0f)
+                        .setDuration(200)
+                        .start()
+                }
+            }
+        })
+
         // The list's bottom padding used to be a fixed value tuned for the old FAB position, so on
         // devices without a navigation bar the last row floated far above the FAB. Give it the same
         // inset-aware treatment: keep an 8dp clearance above the FAB on every device.
