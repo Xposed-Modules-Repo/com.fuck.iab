@@ -3,20 +3,25 @@ package fg
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.RelativeSizeSpan
+import android.view.Gravity
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -107,6 +112,8 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
             insets
         }
 
+        configureBottomProtection()
+
         restorePageHistory(savedInstanceState)
 
         viewPager.adapter = ScreensAdapter(this)
@@ -147,6 +154,64 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
         if (savedInstanceState == null) {
             UpdateChecker.check(this)
         }
+    }
+
+    /**
+     * Draws the two protection rectangles behind the floating bottom bar: a vertical gradient
+     * starting halfway down the bottom bar, and a solid rectangle covering the system navigation
+     * bar from its top to its bottom. Sizes come from the navigation-bar inset and the same
+     * dimensions that position the bottom bar itself, so the rectangles keep following the bar if
+     * its position ever changes. Colors and opacities live in colors.xml and integers.xml.
+     */
+    private fun configureBottomProtection() {
+        val fadeRectangle = findViewById<View>(R.id.bottomFadeRectangle)
+        val barRectangle = findViewById<View>(R.id.bottomBarRectangle)
+
+        val fadeColor = ContextCompat.getColor(this, R.color.fade_rectangle_color)
+        val fadeStart = resources.getInteger(R.integer.fade_rectangle_start_opacity)
+        val fadeEnd = resources.getInteger(R.integer.fade_rectangle_end_opacity)
+        fadeRectangle.background = GradientDrawable().apply {
+            orientation = GradientDrawable.Orientation.TOP_BOTTOM
+            colors = intArrayOf(
+                withOpacity(fadeColor, fadeStart),
+                withOpacity(fadeColor, fadeEnd),
+            )
+        }
+        barRectangle.setBackgroundColor(
+            withOpacity(
+                ContextCompat.getColor(this, R.color.bar_rectangle_color),
+                resources.getInteger(R.integer.bar_rectangle_opacity),
+            )
+        )
+
+        ViewCompat.setOnApplyWindowInsetsListener(fadeRectangle) { _, insets ->
+            val navBarHeight = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            val barMargin = resources.getDimensionPixelSize(R.dimen.floating_bottom_bar_margin)
+            val barHeight = resources.getDimensionPixelSize(R.dimen.floating_bottom_bar_height)
+            // The solid rectangle covers the system navigation bar exactly, top to bottom.
+            barRectangle.layoutParams =
+                (barRectangle.layoutParams as FrameLayout.LayoutParams).apply {
+                    gravity = Gravity.BOTTOM
+                    bottomMargin = 0
+                    height = navBarHeight
+                }
+            // The gradient rectangle starts halfway down the bottom bar (barHeight / 2 above the
+            // bar's top edge plus the gap under it) and ends at the top of the navigation bar,
+            // which is also the top of the solid rectangle.
+            fadeRectangle.layoutParams =
+                (fadeRectangle.layoutParams as FrameLayout.LayoutParams).apply {
+                    gravity = Gravity.BOTTOM
+                    bottomMargin = navBarHeight
+                    height = barMargin + barHeight / 2
+                }
+            insets
+        }
+    }
+
+    /** Returns [color] with its alpha replaced by [percent] percent of full opacity. */
+    private fun withOpacity(color: Int, percent: Int): Int {
+        val alpha = (percent.coerceIn(0, 100) * 255 + 50) / 100
+        return Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
     }
 
     /** Record a bottom-bar or pager selection using move-to-top history rules. */

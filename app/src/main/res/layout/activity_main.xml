@@ -27,6 +27,24 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />
 
+            <!-- Protection rectangles behind the floating bottom bar and the system navigation
+                 bar: a vertical gradient starting halfway down the bottom bar, and a solid
+                 rectangle over the navigation bar. Colors and opacities come from colors.xml and
+                 integers.xml; sizes are set at runtime by MainActivity from the navigation-bar
+                 inset and the bottom-bar dimensions, so they follow the bar if its position ever
+                 changes. -->
+            <View
+                android:id="@+id/bottomFadeRectangle"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_gravity="bottom" />
+
+            <View
+                android:id="@+id/bottomBarRectangle"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_gravity="bottom" />
+
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/bottomNavContainer"
                 android:layout_width="match_parent"

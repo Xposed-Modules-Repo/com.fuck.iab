@@ -20,4 +20,10 @@
     <!-- Editor card behind the Sora editor; matches the darcula theme background in
          assets/textmate/darcula.json so the wrapper's padding blends into the editor. -->
     <color name="editor_card_bg">#FF242424</color>
+
+    <!-- Hue of the two protection rectangles behind the bottom bar in MainActivity; the opacity
+         of each lives in integers.xml. Both default to black. Like the palette above, these stay
+         unqualified in values/ only. -->
+    <color name="fade_rectangle_color">#FF000000</color>
+    <color name="bar_rectangle_color">#FF000000</color>
 </resources>
