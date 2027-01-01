@@ -86,7 +86,7 @@
          the style parentless: a dotted name without an explicit parent would make aapt2 look for a
          ThemeOverlay.F style that does not exist. -->
     <style name="ThemeOverlay.F.Amoled" parent="">
-        <item name="myBarBackground">#FF121212</item>
+        <item name="myBarBackground">@android:color/black</item>
         <item name="myBarStroke">#2AFFFFFF</item>
         <item name="colorSurface">@android:color/black</item>
         <item name="colorSurfaceBright">@android:color/black</item>

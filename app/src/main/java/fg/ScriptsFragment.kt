@@ -101,6 +101,8 @@ import com.fuck.iab.applicationXJavascript
 import com.fuck.iab.textJavascript
 import com.fuck.iab.textPlain
 import com.fuck.iab.utf8Bom
+import com.fuck.iab.EmDash
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
@@ -614,6 +616,11 @@ class ScriptsFragment : Fragment() {
 
         sheetDialog.show()
 
+        // In landscape the sheet would otherwise open as a small sliver: the collapsed
+        // peek of a 9/16-height sheet clamps to the minimum peek on a short screen.
+        // Force it fully expanded so it opens like it does in portrait.
+        sheetDialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+
         bindDetails(view, ScriptStore.details(script))
     }
 
@@ -695,17 +702,14 @@ class ScriptsFragment : Fragment() {
         modifiedRow.isVisible = details.modifiedAt.isNotEmpty()
         view.findViewById<TextView>(R.id.detailModified).text = details.modifiedAt
 
-        // scripts without a `// tested-on:`/`// tested:` tag carry no version to show
-        val testedRow = view.findViewById<View>(R.id.detailTestedRow)
-        testedRow.isVisible = details.testedVersion != null
+        // scripts without a `// tested-on:`/`// tested:` tag carry no version to show:
+        // the row stays so the layout is stable, the value falls back to an em dash
         view.findViewById<TextView>(R.id.detailTested).text =
-            details.testedVersion.orEmpty() // ScriptStore.versionLabel(details.testedVersion.orEmpty(), details.testedCode)
+            details.testedVersion ?: EmDash() // ScriptStore.versionLabel(details.testedVersion.orEmpty(), details.testedCode)
 
         // the target app may not be installed, then there is no installed version to show
-        val installedRow = view.findViewById<View>(R.id.detailInstalledRow)
         val installed = ScriptStore.installedVersion(requireContext(), details.packageName)
-        installedRow.isVisible = installed != null
-        view.findViewById<TextView>(R.id.detailInstalled).text = installed.orEmpty()
+        view.findViewById<TextView>(R.id.detailInstalled).text = installed ?: EmDash()
 
         view.findViewById<TextView>(R.id.detailDescription).text = details.description
 

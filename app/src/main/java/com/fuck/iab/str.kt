@@ -1247,7 +1247,7 @@ fun Connected_to_Xposed_service__(): String {
 
 fun Connected_to_(): String {
     val sb = StringBuilder()
-    val arr = intArrayOf(83, 127, 126, 126, 117, 115, 100, 117, 116, 48, 100, 127, 48, 42, 48)
+    val arr = intArrayOf(83, 127, 126, 126, 117, 115, 100, 117, 116, 48, 100, 127, 42, 48)
     for (num in arr) {
         sb.append((num.xor(16)).toChar())
     }
@@ -2589,6 +2589,15 @@ fun CouldNotReadFile(): String {
     val arr = intArrayOf(207, 227, 249, 224, 232, 172, 226, 227, 248, 172, 254, 233, 237, 232, 172, 234, 229, 224, 233)
     for (num in arr) {
         sb.append((num.xor(140)).toChar())
+    }
+    return sb.toString()
+}
+
+fun EmDash(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(8288)
+    for (num in arr) {
+        sb.append((num.xor(116)).toChar())
     }
     return sb.toString()
 }
