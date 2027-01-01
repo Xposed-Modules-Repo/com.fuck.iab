@@ -5,6 +5,20 @@
     <!-- Height of the floating pill (the bottom-navigation card). -->
     <dimen name="floating_bottom_bar_height">69.8dp</dimen>
     <!--
+        Inset between each edge of the floating pill and its first/last item. Applied by
+        WrapContentBottomNavigationMenuView, which sizes the pill to its items.
+    -->
+    <dimen name="bottom_nav_horizontal_padding">16dp</dimen>
+    <!-- Gap between two items of the floating bottom bar. -->
+    <dimen name="bottom_nav_item_gap">16dp</dimen>
+    <!--
+        Inset between the top/bottom edge of the floating pill and the items. The pill height wraps
+        the tallest item plus these two paddings, so they tune the vertical breathing room. Applied
+        by WrapContentBottomNavigationMenuView.
+    -->
+    <dimen name="bottom_nav_padding_top">8dp</dimen>
+    <dimen name="bottom_nav_padding_bottom">8dp</dimen>
+    <!--
         Bottom margin of the speed-dial FAB when the navigation-bar inset is zero. This equals
         floating_bottom_bar_margin + floating_bottom_bar_height (83.6dp), i.e. the top edge of the
         pill, so the FAB's own 16dp bottom padding leaves a 16dp gap above the pill. ScriptsFragment

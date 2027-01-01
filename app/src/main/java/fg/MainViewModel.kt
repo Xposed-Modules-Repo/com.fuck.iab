@@ -87,48 +87,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private var logcatJob: Job? = null
 
-//    fun startLogcatStreaming() {
-//        if (logcatJob != null) {
-//            return
-//        }
-//
-//        logcatJob = viewModelScope.launch(Dispatchers.IO) {
-//            try {
-//                val process = Runtime.getRuntime().exec(
-//                    arrayOf(
-//                        su(),
-//                        _c(),
-//                        logcat__v_tag__s_FKIAB_V_FRIDA_V()
-//                    )
-//                )
-//                val reader = process.inputStream.bufferedReader()
-//                while (isActive) {
-//                    val line = reader.readLine() ?: break
-//
-//                    val index = line.indexOf(": ")
-//
-//                    val clean = if (index != -1) {
-//                        line.substring(0, index)
-//                            .replace(Regex(__A_Z__()), "")
-//                            .trim() +
-//                                _s_() +
-//                                line.substring(index + 2)
-//                    } else {
-//                        line
-//                    }
-//
-//                    withContext(Dispatchers.Main) {
-//                        addLog(clean + "\n")
-//                    }
-//                }
-//            } catch (e: Exception) {
-//                withContext(Dispatchers.Main) {
-//                    addLog("${Error__()}${e.message}\n")
-//                }
-//            }
-//        }
-//    }
-
     fun startLogcatStreaming(clearLogs: Boolean) {
         if (logcatJob != null) {
             return
