@@ -2601,3 +2601,76 @@ fun EmDash(): String {
     }
     return sb.toString()
 }
+
+fun mainViewModel(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(254, 210, 218, 221, 229, 218, 214, 196, 254, 220, 215, 214, 223)
+    for (num in arr) {
+        sb.append((num.xor(179)).toChar())
+    }
+    return sb.toString()
+}
+
+fun autoScroll(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(209, 197, 196, 223, 239, 195, 211, 194, 223, 220, 220)
+    for (num in arr) {
+        sb.append((num.xor(176)).toChar())
+    }
+    return sb.toString()
+}
+
+fun settings(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(150, 128, 145, 145, 140, 139, 130, 150)
+    for (num in arr) {
+        sb.append((num.xor(229)).toChar())
+    }
+    return sb.toString()
+}
+
+fun logcatBAllC(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(20, 23, 31, 27, 25, 12, 88, 85, 26, 88, 25, 20, 20, 88, 85, 27, 67, 88)
+    for (num in arr) {
+        sb.append((num.xor(120)).toChar())
+    }
+    return sb.toString()
+}
+
+
+fun CouldNotReadTheLog(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(232, 196, 222, 199, 207, 139, 197, 196, 223, 139, 217, 206, 202, 207, 139, 223, 195, 206, 139, 199, 196, 204, 145, 139)
+    for (num in arr) {
+        sb.append((num.xor(171)).toChar())
+    }
+    return sb.toString()
+}
+
+fun CouldNotLoadScripts(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(110, 66, 88, 65, 73, 13, 67, 66, 89, 13, 65, 66, 76, 73, 13, 94, 78, 95, 68, 93, 89, 94)
+    for (num in arr) {
+        sb.append((num.xor(45)).toChar())
+    }
+    return sb.toString()
+}
+
+fun CouldNotSaveTheChange(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(93, 113, 107, 114, 122, 62, 112, 113, 106, 62, 109, 127, 104, 123, 62, 106, 118, 123, 62, 125, 118, 127, 112, 121, 123)
+    for (num in arr) {
+        sb.append((num.xor(30)).toChar())
+    }
+    return sb.toString()
+}
+
+fun CouldNotSaveToggle(): String {
+    val sb = StringBuilder()
+    val arr = intArrayOf(240, 220, 198, 223, 215, 147, 221, 220, 199, 147, 192, 210, 197, 214, 147, 199, 220, 212, 212, 223, 214, 147)
+    for (num in arr) {
+        sb.append((num.xor(179)).toChar())
+    }
+    return sb.toString()
+}

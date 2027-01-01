@@ -6,8 +6,27 @@ import android.util.Log
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.fuck.iab.CouldNotLoadScripts
+import com.fuck.iab.CouldNotReadTheLog
+import com.fuck.iab.CouldNotSaveTheChange
+import com.fuck.iab.CouldNotSaveToggle
+import com.fuck.iab.ReadingTheModuleLogNeedsRootTheAppRunsSuLogcatAndNoSuWasFoun944dea
+import com.fuck.iab.RootAccessWasDeniedAllowRootForFkiabInYourRootManagerThenRetd6a4d0
 import com.fuck.iab.ScriptInfo
 import com.fuck.iab.ScriptStore
+import com.fuck.iab.TheLogStreamEndedWithoutAnyOutput
+import com.fuck.iab.__A_Z__
+import com.fuck.iab._c
+import com.fuck.iab._s_
+import com.fuck.iab.autoScroll
+import com.fuck.iab.logcatBAllC
+import com.fuck.iab.logcat__v_tag__s_FKIAB_V_FRIDA_V
+import com.fuck.iab.mainViewModel
+import com.fuck.iab.newline
+import com.fuck.iab.se26549
+import com.fuck.iab.settings
+import com.fuck.iab.space
+import com.fuck.iab.su
 import io.github.libxposed.service.XposedService
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -22,8 +41,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-private const val TAG = "MainViewModel"
-private const val KEY_AUTO_SCROLL = "auto_scroll"
+private val TAG = mainViewModel()
 private const val MAX_LOG_LINES = 2000
 private const val MAX_LOG_CHARS = 200_000
 
@@ -90,14 +108,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _logVersion.update { it + 1 }
     }
 
-    private val settings = application.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val settings = application.getSharedPreferences(settings(), Context.MODE_PRIVATE)
 
-    private val _autoScroll = MutableStateFlow(settings.getBoolean(KEY_AUTO_SCROLL, true))
+    // The explicit type breaks an inference cycle: the autoScroll property below is typed from
+    // this flow, while its name is also the str.kt function read inside this initializer.
+    private val _autoScroll: MutableStateFlow<Boolean> = MutableStateFlow(settings.getBoolean(autoScroll(), true))
     val autoScroll = _autoScroll.asStateFlow()
 
     fun setAutoScroll(enabled: Boolean) {
         _autoScroll.value = enabled
-        settings.edit { putBoolean(KEY_AUTO_SCROLL, enabled) }
+        settings.edit { putBoolean(autoScroll(), enabled) }
     }
 
     fun clearLogView() = clearLogs()
@@ -111,14 +131,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         logcatJob = viewModelScope.launch(Dispatchers.IO) {
             val job = coroutineContext.job
-            val follow = "logcat -v tag -s FKIAB:V FRIDA:V"
+            val follow = logcat__v_tag__s_FKIAB_V_FRIDA_V()
             // ";" so that a partial failure of -c does not stop the stream from starting
-            val command = if (clearLogs) "logcat -b all -c; $follow" else follow
+            val command = if (clearLogs) logcatBAllC() + follow else follow
 
             val process = try {
-                ProcessBuilder("su", "-c", command).start()
+                ProcessBuilder(su(), _c(), command).start()
             } catch (e: Exception) {
-                append("Reading the module log needs root. The app runs \"su logcat\", and no su was found on this device, so nothing can be shown here.\n", job)
+                append(ReadingTheModuleLogNeedsRootTheAppRunsSuLogcatAndNoSuWasFoun944dea() + newline(), job)
                 return@launch
             }
 
@@ -142,33 +162,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (line == null) {
                     val code = process.waitFor()
                     append(
-                        (if (code != 0) "Root access was denied. Allow root for FKIAB in your root manager, then retry."
-                        else "The log stream ended without any output.") + "\n",
+                        (if (code != 0) RootAccessWasDeniedAllowRootForFkiabInYourRootManagerThenRetd6a4d0()
+                        else TheLogStreamEndedWithoutAnyOutput()) + newline(),
                         job
                     )
                     return@launch
                 }
 
-                val azPattern = Regex("^[A-Z]/")
+                val azPattern = Regex(__A_Z__())
                 while (line != null && job.isActive) {
-                    val index = line.indexOf(": ")
+                    val index = line.indexOf(se26549())
 
                     val clean = if (index != -1) {
                         line.substring(0, index)
                             .replace(azPattern, "")
                             .trim() +
-                                " : " +
+                                _s_() +
                                 line.substring(index + 2)
                     } else {
                         line
                     }
 
-                    append(clean + "\n", job)
+                    append(clean + newline(), job)
 
                     line = reader.readLine()
                 }
             } catch (e: Exception) {
-                append("Could not read the log: ${e.message ?: e.javaClass.simpleName}\n", job)
+                append(CouldNotReadTheLog() + (e.message ?: e.javaClass.simpleName) + newline(), job)
             } finally {
                 killer.cancel()
             }
@@ -199,7 +219,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update {
             it.copy(
                 connectionStatus = if (service != null) 1 else 2,
-                framework = service?.let { s -> s.frameworkName + " " + s.frameworkVersionCode } ?: ""
+                framework = service?.let { s -> s.frameworkName + space() + s.frameworkVersionCode } ?: ""
             )
         }
 
@@ -215,7 +235,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshJob = viewModelScope.launch {
             val scripts = withContext(Dispatchers.IO) {
                 runCatching { ScriptStore.inventory(getApplication<Application>(), service) }
-                    .onFailure { Log.e(TAG, "Could not load scripts", it) }
+                    .onFailure { Log.e(TAG, CouldNotLoadScripts(), it) }
                     .getOrNull()
             } ?: return@launch
 
@@ -234,7 +254,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             writeMutex.withLock {
                 withContext(Dispatchers.IO) {
                     runCatching { block(service) }
-                        .onFailure { Log.e(TAG, "Could not save the change", it) }
+                        .onFailure { Log.e(TAG, CouldNotSaveTheChange(), it) }
                 }
             }
             // Reload instead of mutating objects that the current state still holds
@@ -251,7 +271,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             writeMutex.withLock {
                 withContext(Dispatchers.IO) {
                     runCatching { ScriptStore.setToggle(service, key, enabled) }
-                        .onFailure { Log.e(TAG, "Could not save toggle $key", it) }
+                        .onFailure { Log.e(TAG, CouldNotSaveToggle() + key, it) }
                 }
             }
         }
