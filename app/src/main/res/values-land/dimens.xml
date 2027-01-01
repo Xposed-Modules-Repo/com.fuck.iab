@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Landscape bottom margin of the speed dial. The portrait value (83.6dp) lifts the FAB to the
+        top edge of the floating pill; in landscape the pill sits centered and far from the FAB
+        column, and the fragment root is short (~820px), so the tall open dial would be measured
+        against too little space and its last child (the main FAB) would get truncated. A smaller
+        margin leaves the open dial enough room to measure at full size.
+    -->
+    <dimen name="fab_speed_dial_margin">48dp</dimen>
+</resources>
