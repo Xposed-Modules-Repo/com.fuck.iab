@@ -585,11 +585,24 @@ object ScriptStore {
         }
     }
 
+    /** Package labels and icons for the process lifetime; see [appLabel] for the trade-off. */
+    private val labelCache = HashMap<String, String>()
+    private val iconCache = HashMap<String, Drawable?>()
+
     fun appLabel(context: Context, packageName: String, name: String? = null): String {
         if (packageName == global()) return globalJs()
         if (packageName == user_script()) return userScriptJs()
 
-        return try {
+        // Labels and icons are read from the package manager for every row bind and every
+        // search keystroke, so the answers are kept for the process instead. An app updated
+        // mid-session keeps its old label until the next launch, the trade-off every launcher
+        // makes. Misses are cached too: most scripts target apps that are not installed, and
+        // those must not retry on every bind either.
+        synchronized(labelCache) {
+            labelCache[packageName]?.let { return it }
+        }
+
+        val label = try {
             context.packageManager.getApplicationLabel(
                 context.packageManager.getApplicationInfo(packageName, 0)
             ).toString()
@@ -597,6 +610,11 @@ object ScriptStore {
             // app not installed: fall back to the script's `// name:` header
             name ?: packageName
         }
+
+        synchronized(labelCache) {
+            labelCache[packageName] = label
+        }
+        return label
     }
 
     /** Row label: the `// name:` tag for global and opt-in scripts, the app name for the rest. */
@@ -608,12 +626,22 @@ object ScriptStore {
         // The all-apps entry is not an app, so the caller keeps its own script icon.
         if (packageName == global()) return null
 
-        return try {
+        synchronized(iconCache) {
+            // containsKey, not null-check: a cached miss means the package was already tried
+            if (iconCache.containsKey(packageName)) return iconCache[packageName]
+        }
+
+        val icon = try {
             context.packageManager.getApplicationIcon(packageName)
         } catch (e: Exception) {
             // A package that is not installed keeps the caller's script icon.
             null
         }
+
+        synchronized(iconCache) {
+            iconCache[packageName] = icon
+        }
+        return icon
     }
 
     /** Global and opt-in scripts are not apps, so they keep the caller's script icon. */

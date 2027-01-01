@@ -25,6 +25,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
@@ -139,7 +140,6 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
                 }
 
                 syncBottomNavigation(position)
-                titleFor(position)
                 invalidateOptionsMenu()
             }
         })
@@ -148,7 +148,28 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
         // get priority, including after the activity stops and starts again.
         onBackPressedDispatcher.addCallback(navigationBackCallback)
 
-        titleFor(currentPage)
+        // The title never changes between pages; the subtitle follows the connection state.
+        // Both are set up once here: titleFor used to launch a fresh state collector on every
+        // page switch, so the collectors piled up and each state change re-set the subtitle
+        // once per switch.
+        supportActionBar?.title = titleText()
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.state.collect { state ->
+                    supportActionBar?.subtitle = if (state.connectionStatus == 1) {
+                        Connected_to_() + state.framework
+                    } else {
+                        Not_connected_to_framework()
+                    }
+                }
+            }
+        }
+
+        // A restored session can land on any page, and the dial's fragment never resumes while
+        // another page is in front; the layout starts visible, so park it for those pages.
+        if (currentPage != PAGE_SCRIPTS) {
+            hideScriptsDial()
+        }
 
         // every entry looks for a newer release on GitHub
         if (savedInstanceState == null) {
@@ -237,15 +258,24 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
         pageChangeInProgress = true
         try {
             currentPage = page
+            // The dial is an activity-level view, but its fragment is only demoted when the
+            // pager settles on the new page — after the slide animation. Park it here, at the
+            // moment of leaving, so it never floats over another page mid-transition.
+            if (page != PAGE_SCRIPTS) hideScriptsDial()
             if (viewPager.currentItem != page) {
                 viewPager.setCurrentItem(page, true)
             }
             syncBottomNavigation(page)
-            titleFor(page)
             invalidateOptionsMenu()
         } finally {
             pageChangeInProgress = false
         }
+    }
+
+    /** Hides the activity-level scripts dial and its scrim until the scripts page resumes again. */
+    private fun hideScriptsDial() {
+        findViewById<View>(R.id.fabSpeedDial)?.isVisible = false
+        findViewById<View>(R.id.speedDialScrim)?.isVisible = false
     }
 
     private fun syncBottomNavigation(page: Int) {
@@ -417,23 +447,6 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
         text.setSpan(RelativeSizeSpan(VERSION_SCALE), from, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 
         return text
-    }
-
-    private fun titleFor(position: Int) {
-
-        supportActionBar?.title = titleText()
-
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.state.collect { state ->
-                    supportActionBar?.subtitle = if (state.connectionStatus == 1) {
-                        Connected_to_() + state.framework
-                    } else {
-                        Not_connected_to_framework()
-                    }
-                }
-            }
-        }
     }
 
     private fun pageOf(itemId: Int): Int {

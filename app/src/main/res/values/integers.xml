@@ -6,6 +6,6 @@
          reaches fade_rectangle_end_opacity; the solid rectangle covering the navigation bar uses
          bar_rectangle_opacity. The hues live in colors.xml. -->
     <integer name="fade_rectangle_start_opacity">0</integer>
-    <integer name="fade_rectangle_end_opacity">50</integer>
-    <integer name="bar_rectangle_opacity">50</integer>
+    <integer name="fade_rectangle_end_opacity">70</integer>
+    <integer name="bar_rectangle_opacity">70</integer>
 </resources>
