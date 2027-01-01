@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
@@ -70,6 +71,11 @@ class MainActivity : AppCompatActivity(), MainApplication.ServiceStateListener {
         WindowCompat.getInsetsController(window, root).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
+        }
+        // Drop the platform's translucent 3-button navigation scrim (Android 15+); this activity
+        // draws its own protection rectangles over the navigation bar instead.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
         }
         // Let the list draw behind the system buttons. The floating pill alone uses the bottom
         // navigation inset; page layouts declare their fixed clearance from the pill.

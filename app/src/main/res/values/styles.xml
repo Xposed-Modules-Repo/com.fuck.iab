@@ -24,7 +24,9 @@
         <item name="colorSecondaryContainer">@color/my_secondary_container</item>
         <item name="colorOnSecondaryContainer">@color/my_on_secondary_container</item>
         <item name="android:windowBackground">?attr/colorSurface</item>
-        <!-- Keep the platform's translucent navigation-bar scrim and draw app content behind it. -->
+        <!-- Draw behind the system bars. The platform's translucent 3-button navigation scrim is
+             switched off per activity in code (window.isNavigationBarContrastEnforced = false),
+             so the bars stay fully transparent on Android 15 and newer. -->
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <!-- The status bar matches the window background, so the AMOLED overlay turns it black
              along with everything else; the inherited Material default used colorPrimary. -->

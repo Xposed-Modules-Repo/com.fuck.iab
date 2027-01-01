@@ -5,6 +5,7 @@ import android.content.DialogInterface
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.os.Build
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
@@ -82,6 +83,11 @@ class ScriptEditorActivity : AppCompatActivity() {
         WindowCompat.getInsetsController(window, root).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
+        }
+        // Drop the platform's translucent 3-button navigation scrim (Android 15+) so the bar is
+        // fully transparent, like gesture navigation.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
         }
         // Keep the save button above the keyboard instead of behind it.
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
