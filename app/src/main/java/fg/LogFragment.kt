@@ -4,7 +4,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ScrollView
 import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
@@ -17,7 +16,7 @@ import kotlinx.coroutines.launch
 // Log fragment: the output only; the actions live in the toolbar.
 class LogFragment : Fragment() {
 
-    private var logcatScroll: ScrollView? = null
+    private var logcatScroll: LogScrollView? = null
 
     private val viewModel: MainViewModel by activityViewModels()
 
@@ -33,7 +32,7 @@ class LogFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View {
         val view = inflater.inflate(R.layout.page_logcat, container, false)
-        val scroll = view.findViewById<ScrollView>(R.id.logcatScroll)
+        val scroll = view.findViewById<LogScrollView>(R.id.logcatScroll)
         val text = view.findViewById<TextView>(R.id.logcatView)
         logcatScroll = scroll
 
@@ -44,19 +43,38 @@ class LogFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
+                    // Batch the appends. One append + layout + scroll per line makes a burst of
+                    // buffered logs crawl in one at a time, so lines pile up here and go in as a
+                    // single append on the next frame instead.
+                    val pendingLogs = StringBuilder()
+                    var flushScheduled = false
+
                     viewModel.logs.collect { log ->
-                        text.append(log)
+                        pendingLogs.append(log)
 
-                        if (text.text.length > 100000) {
-                            text.text = text.text.takeLast(50000)
+                        if (!flushScheduled) {
+                            flushScheduled = true
+                            text.post {
+                                flushScheduled = false
+                                text.append(pendingLogs)
+                                pendingLogs.setLength(0)
+
+                                if (text.text.length > 100000) {
+                                    text.text = text.text.takeLast(50000)
+                                }
+
+                                scrollToBottom()
+                            }
                         }
-
-                        scrollToBottom()
                     }
                 }
 
                 launch {
                     viewModel.autoScroll.collect { enabled ->
+                        // With auto-scroll off, the framework must not drag the view back toward
+                        // the bottom every time an append moves the selection caret off-screen.
+                        scroll.allowChildScrollRequests = enabled
+
                         if (enabled) {
                             scrollToBottom()
                         }

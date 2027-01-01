@@ -29,7 +29,7 @@
 
 <!--    </LinearLayout>-->
 
-    <ScrollView
+    <fg.LogScrollView
         android:id="@+id/logcatScroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -47,6 +47,6 @@
             android:textIsSelectable="true"
             android:textSize="13sp" />
 
-    </ScrollView>
+    </fg.LogScrollView>
 
 </LinearLayout>

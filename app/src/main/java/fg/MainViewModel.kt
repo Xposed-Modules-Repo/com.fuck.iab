@@ -42,10 +42,13 @@ data class UiState(
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val logsArray = ArrayDeque<String>()
-    private val _logs = Channel<String>(100)
+    private val _logs = Channel<String>(1000)
     val logs = _logs.receiveAsFlow()
 
-    fun addLog(text: String) {
+    // Suspending send applies backpressure while the log page drains, so a burst of buffered
+    // lines is never dropped the way trySend drops whatever the finite buffer cannot carry.
+    // The large capacity also lets the collector drain a whole buffered dump in one pass.
+    suspend fun addLog(text: String) {
         synchronized(logsArray) {
             logsArray.addLast(text)
 
@@ -54,7 +57,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        _logs.trySend(text)
+        _logs.send(text)
     }
 
     fun getLogs(): String {
@@ -140,9 +143,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         line
                     }
 
-                    withContext(Dispatchers.Main) {
-                        addLog(clean + newline())
-                    }
+                    // addLog is thread-safe, so the reader stays on IO. The per-line hop to the
+                    // main thread is what made buffered logs crawl in one at a time.
+                    addLog(clean + newline())
 
                     line = reader.readLine() ?: break
                 }
